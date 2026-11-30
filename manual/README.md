@@ -117,8 +117,6 @@ organizations/<org>/
   jen bezpečné minimum, na rozdíl od jednotného kontraktu workspace modulů
   (decision 0041 body 6–7 v manual/decision-register.md).
 
-Při migraci z Workspace GEN2 rozděl Organizace repozitáře mezi `workspace/` a `productionspace/`: product/runtime repozitáře, které nejsou workspace moduly, patří do `productionspace/`; kancelářské a firemní aplikace do `workspace/`.
-
 ## Personalspace pravidlo
 
 `personalspace/` je vedle `organizations/`, protože patří do osobního GitHub účtu vlastníka počítače. Není to repo v žádné klientské ani provozní GitHub organizaci. Cílově nemá být jen privátní složka: má mít privátní moduly analogické workspace modulům, per-user/per-colleague aplikace a GBrain rozhraní pro nahlížení do osobní/Buddy paměti. Viz `manual/personalspace-modules-and-hosted-gbrain.md`.
@@ -186,7 +184,6 @@ runtime/cache cesty, ne custody source of truth.
 - [Native Windows E2E lab](windows-e2e-lab.md) — reálný Windows 11 consumer
   proof pro instalaci, restart, rollback a Windows-only bugy bez hardcodování
   privátního notebooku do veřejného Lazuria.
-- [GEN2 → GEN3 migration manual](gen2-to-gen3-migration.md) — převod GEN2 workspace do Organization modelu včetně pravidla, že obecný Organization-local `guide/` se maže a nahrazuje shared `Lazurio/guide`.
 - [Workspace module version lifecycle](workspace-module-version-lifecycle.md) — standard `v0`/`v1`/`v2`/`v3` pro standardní workspace moduly, repository-db v3 pipeline od zápisu přes nepublikované změny k Publikaci, template propagation a Pricebook v3 dogfood.
 - [Práce s forky](forks.md) — distribuční a plný fork, obnova z releasu
   upstreamu, release tagy a kontrola historie před přepsáním branche; model
@@ -200,7 +197,6 @@ runtime/cache cesty, ne custody source of truth.
 ## Migrační roadmapa a inventáře
 
 - [Template promotion a sync](template-promotion-and-sync.md) — operativní runbook obou směrů template flow: update Organizací z OrganizationTemplate (content sync, managed/override/manual, hash kontrola) a promotion org poznatků do template (anonymizovaná extrakce); template-first default.
-- [GEN2 → GEN3 organization sync inventory](gen2-gen3-sync-inventory.md) — read-only inventory pro explicitně zadaný legacy→GEN3 Organization pár, včetně shared-root/template promotion hints bez ukládání Organization-specific dat do rootu.
 
 ## Spolupráce s Desktop agenty
 

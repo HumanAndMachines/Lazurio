@@ -387,8 +387,7 @@ Z toho plynou tato pravidla:
 
 `.env` zůstává určený pro lokální hodnoty Mašiny, které nejsou identitou
 runtime. Podrobnou validaci manifestů, aktivních env souborů, kolizí a přebírání
-procesu popisuje [dokumentace Launchpadu](launchpad/README.md). Migrační postup
-je v [GEN2 → GEN3 runbooku](manual/gen2-to-gen3-migration.md).
+procesu popisuje [dokumentace Launchpadu](launchpad/README.md).
 
 ## Konverzační a nástrojové povrchy
 

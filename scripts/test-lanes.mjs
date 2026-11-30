@@ -36,7 +36,6 @@ export const testLanes = Object.freeze({
     { file: "launchpad/src/dependency-install-lib.test.mjs" },
     { file: "scripts/agent-skills-entrypoint.test.mjs" },
     { file: "launchpad/src/agent-skills-entrypoint-lib.test.mjs" },
-    { file: "scripts/gen2-local-preservation.test.mjs" },
     { file: "lazurio/search.test.mjs" },
     { file: "launchpad/src/module-runtime-lock-lib.test.mjs" },
     { file: "launchpad/src/mission-control-plan-lib.test.mjs" },
@@ -54,7 +53,6 @@ export const testLanes = Object.freeze({
     { file: "scripts/public-example-boundary.test.mjs" },
     { file: "launchpad/src/guide-content-lib.test.mjs" },
     { file: "scripts/lazurio-module-inventory.test.mjs" },
-    { file: "scripts/gen2-local-preservation.test.mjs" },
     { file: "distribution/build.test.mjs" },
   ]),
 });

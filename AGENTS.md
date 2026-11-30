@@ -567,8 +567,7 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
 - Často potřebné manuály: instalace mašiny `manual/lazurio-root-for-agents.md`
   a `manual/organization-install.md`, první přihlášení na hostované VM
   `manual/hosted-machine-first-login.md`, Windows `manual/windows-e2e-lab.md`,
-  rollout a migrace Organizace `manual/first-client-organization-rollout.md`
-  a `manual/gen2-to-gen3-migration.md`, worktrees
+  rollout Organizace `manual/first-client-organization-rollout.md`, worktrees
   `manual/worktree-management.md`, předání PR `manual/pull-request-handoff.md`,
   přístupy `manual/environment-access-model.md`, Integrace
   `manual/external-app-integrations.md`, forky `manual/forks.md`; closeout
