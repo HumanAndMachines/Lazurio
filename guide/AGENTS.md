@@ -21,7 +21,7 @@ Guide je pedagogická vrstva nad autoritami. Pokud lekce tvrdí něco, co není 
 
 ## Kdy Guide aktualizovat
 
-Aktualizuj Guide, když se změní obecný model práce s digitální kanceláří — terminologie, způsob zadávání a kontroly práce, bezpečnostní návyky. Projdi `content/cesta.json` a dotčené lekce. Když se mění GEN2 → GEN3 migrační pravidlo nebo first-client rollout postup, aktualizuj zároveň root runbooky `manual/gen2-to-gen3-migration.md` a `manual/first-client-organization-rollout.md` — Guide na ně jen odkazuje, autorita jsou ony.
+Aktualizuj Guide, když se změní obecný model práce s digitální kanceláří — terminologie, způsob zadávání a kontroly práce, bezpečnostní návyky. Projdi `content/cesta.json` a dotčené lekce. Když se mění first-client rollout postup, aktualizuj zároveň root runbook `manual/first-client-organization-rollout.md` — Guide na něj jen odkazuje, autorita je on.
 
 Revize 2026-07-02: současný kurz (26 lekcí, sekce `1-mindset` až `5-soucast-tymu` v `content/cesta.json`) je netechnický onboarding a nemapuje se na root témata jako doctor, source-of-truth routing, secret custody nebo rollout. Mapování root témat na konkrétní lekce vznikne až s plánovanou technickou cestou „mapa systému“. Do té doby tato témata drží autoritativní vrstvy (root `manual/`, `MAP.md`), ne Guide.
 

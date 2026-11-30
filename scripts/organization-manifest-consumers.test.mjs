@@ -34,7 +34,6 @@ const compatibilityReaders = new Set([
 const compatibilityWriters = new Set([
   "lazurio/core/organization-activation-lib.mjs",
   "lazurio/core/organization-scaffold-lib.mjs",
-  "scripts/gen2-gen3-sync-inventory.mjs",
 ]);
 
 // Migration-only code lives in dedicated migrations folders (root AGENTS.md)
