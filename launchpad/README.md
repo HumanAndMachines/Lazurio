@@ -1,6 +1,6 @@
 # Lazurio Launchpad
 
-Lazurio Launchpad je sdílený builder-first vstup do jednoho Lazurio Rootu.
+Lazurio Launchpad je sdílený vstup Přispěvatelů modulů do jednoho Lazurio Rootu.
 Patří do Lazurio Rootu, protože má obsluhovat více Organizací a aktualizovat se
 z jednoho společného upstreamu.
 
@@ -87,7 +87,7 @@ origin nebo cross-site request končí `403` před routingem.
 
 Výchozí hosted scope je `LAZURIO_HOSTED_SCOPE=organization` (výše popsaný
 Team Workspace; jeho výstupy i lifecycle identita se nemění). Osobní hostovaná
-Mašina Principála (decisions 0153/0154/0155) používá
+Mašina uživatele (decisions 0153/0154/0155) používá
 `LAZURIO_HOSTED_SCOPE=personal` s tímto kontraktem:
 
 - `LAZURIO_WORKSPACE_PROFILE=hosted` a `LAZURIO_HOSTED_DOMAIN` přesně
@@ -163,11 +163,12 @@ deployment, ingress, identity ani MCP.
 Když je Team Workspace zapnutý, T3 Code a Launchpad jsou `desired-running`;
 tenký supervisor hlídá pouze je. Dashboard Development smí projektovat jen
 tyto dva stabilní vstupy a žádný modulový lifecycle nevlastní. Launchpad po
-vlastní readiness automaticky udržuje výchozí App každého Team modulu. Builder
-může v aktuální Launchpad session přepnout Modul z `main` na exact worktree;
-výběr se po restartu neobnovuje a Hosted Workspace znovu konverguje na `main`.
-Produkční aplikace smí Dashboard zobrazit až z pozdějšího ověřeného deployment
-katalogu, nikdy z vývojového lifecycle stavu Workspace.
+vlastní readiness automaticky udržuje výchozí App každého Team modulu.
+Přispěvatel modulu může v aktuální Launchpad session přepnout Modul z `main`
+na exact worktree; výběr se po restartu neobnovuje a Hosted Workspace znovu
+konverguje na `main`. Produkční aplikace smí Dashboard zobrazit až z
+pozdějšího ověřeného deployment katalogu, nikdy z vývojového lifecycle stavu
+Workspace.
 
 Produkční release patří do samostatného follow-upu: protected source/tag →
 reproducible immutable artifact → isolated production runtime s explicitním
@@ -228,10 +229,14 @@ stejného seznamu.
 
 ### Laptopová strana spojení: Síť a Spojení
 
-Cíl: nový člověk si při onboardingu naklikne maximum sám, zásah do Headscale
-zůstává na oprávněné osobě (Admin Conglomerate Hostu) a port 22 mezi nody
-zůstává grant deklarovaný v Deployment Repu Organizace (`workspace_ssh_grants`).
-Model hran, směrů a politiky drží issue HumanAndMachines/Lazurio#416.
+Cíl: nový uživatel si při onboardingu naklikne maximum sám a zásah do Headscale
+zůstává na oprávněném uživateli. Zařízení schvaluje Admin každé dotčené
+Organizace (0192, `manual/environment-access-model.md`); správa samotného
+Conglomerate Hostu je jiná věc a cílově ji drží jen ten, kdo je Vlastníkem
+i Adminem Organizace, která host vlastní (0228, zatím nenasazené;
+`manual/conglomerate-owner-administration.md`). Port 22 mezi nody zůstává
+grant deklarovaný v Deployment Repu Organizace (`workspace_ssh_grants`). Model hran, směrů a politiky drží issue
+HumanAndMachines/Lazurio#416.
 
 **Síť** (`/settings/network`, `GET /api/setup/network`): zjistí Tailscale na
 laptopu (macOS: aplikace i CLI, Windows: `Program Files\Tailscale`), aktivní
@@ -241,31 +246,33 @@ tailnet a pro každou Organizaci na tomto počítači stav vůči její síti:
 nemá `conglomerate_host.headscale_login_server`; pole je veřejné metadata a
 jede v `extensions.legacy` manifestu, discovery ho promítá jako
 `organizations[].conglomerate_host`). Pole je **dočasný můstek** jen pro
-laptopy v režimu pracovní stanice: cílově sítě dodá přihlášený Lazurio účet
-z Dashboardu a pole z manifestů zmizí (HumanAndMachines/Lazurio#416,
-migrační README `lazurio/migrations/organization-manifest/`). Tlačítko **Požádat o přijetí do sítě**
-(`POST /api/setup/network/join`) spustí `tailscale login --login-server <url>`,
-z výstupu nebo z `tailscale status --json` (`AuthURL`) vezme registrační URL
-`https://<server>/register/<klíč>` a žádost založí jako GitHub issue v root repu
-Organizace **účtem žadatele** (`gh issue create`): členové tam smějí psát,
-infra zůstává zavřené a GitHub zůstává jedinou autoritou přístupů. Issue
+laptopy v režimu pracovní stanice: cílově sítě dodá přihlášený Lazurio účet z
+Dashboardu a pole z manifestů zmizí (HumanAndMachines/Lazurio#416, migrační
+README `lazurio/migrations/organization-manifest/`). Tlačítko **Požádat o
+přijetí do sítě** (`POST /api/setup/network/join`) spustí
+`tailscale login --login-server <url>`, z výstupu nebo z
+`tailscale status --json` (`AuthURL`) vezme registrační URL
+`https://<server>/register/<klíč>` a žádost založí jako GitHub issue v root
+repu Organizace **účtem žadatele** (`gh issue create`): členové tam smějí
+psát, infra zůstává zavřené a GitHub zůstává jedinou autoritou přístupů. Issue
 obsahuje jméno zařízení, login, registrační klíč a přesné kroky pro Admina
-(`headscale nodes register --user <login> --key <klíč>`, grant portu 22
-v Deployment Repu, zavřít issue); zamítnutí = zavřít bez registrace. Žádost si
-Launchpad pamatuje v `$LAZURIO_LAUNCHPAD_STATE_ROOT/runtime/network/join-requests.json`
-a ukazuje stav issue; zavřené issue bez registrace notebooku znamená stav
-`refused` (zamítnuto nebo vypršelo) a tlačítko **Požádat znovu**. Aktivní síť
-laptopu určuje control server, ke kterému je `tailscaled` přihlášený
-(`tailscale debug prefs` → `ControlURL`), porovnaný s login serverem z manifestu;
-`CurrentTailnet.Name` je jen záložní zdroj. Bez Tailscale ukáže „Zablokováno“
-s odkazem na instalaci; bez přihlášeného `gh` vrátí registrační odkaz pro ruční
-předání Adminovi.
+Organizace (`headscale nodes register --user <login> --key <klíč>`, grant
+portu 22 v Deployment Repu, zavřít issue); zamítnutí = zavřít bez registrace.
+Žádost si Launchpad pamatuje v
+`$LAZURIO_LAUNCHPAD_STATE_ROOT/runtime/network/join-requests.json` a ukazuje
+stav issue; zavřené issue bez registrace notebooku znamená stav `refused`
+(zamítnuto nebo vypršelo) a tlačítko **Požádat znovu**. Aktivní síť laptopu
+určuje control server, ke kterému je `tailscaled` přihlášený
+(`tailscale debug prefs` → `ControlURL`), porovnaný s login serverem z
+manifestu; `CurrentTailnet.Name` je jen záložní zdroj. Bez Tailscale ukáže
+„Zablokováno“ s odkazem na instalaci; bez přihlášeného `gh` vrátí registrační
+odkaz pro ruční předání Adminovi Organizace.
 
 **Spojení** (`/settings/connections`, `GET /api/setup/connections`): seznam
 Mašin, kam se z laptopu jde připojit (`~/.ssh/lazurio/*.conf`), a předávka
 z Launchpadu hostované Mašiny. Ta v sekci SSH ukáže **předávací kód**
 (base64url JSON s labelem, tailnet adresou, účtem, host klíčem a vlastní URL,
-nic tajného), který člověk vloží do sekce Spojení svého laptopu; stránka Mašiny
+nic tajného), který uživatel vloží do sekce Spojení svého laptopu; stránka Mašiny
 nezná adresu laptopového Launchpadu (tu má jen jeho locator) a žádný port
 nehádá. Sekce přijme kód holý, jako `connect=<kód>` i ve fragmentu
 `#connect=<kód>` vlastní URL. Laptop údaje znovu validuje (label, adresa 100.64.0.0/10, POSIX účet, tailnet,
@@ -274,8 +281,8 @@ stejném tailnetu (`tailnet_mismatch` jinak), a `POST /api/setup/connections/con
 vytvoří `~/.ssh/lazurio-<label>` (ed25519, `ssh-keygen`), zapíše
 `~/.ssh/lazurio/<label>.conf` a připnutý `<label>.known_hosts` a jednou vloží
 `Include lazurio/*.conf` na začátek `~/.ssh/config` — stejné rozložení jako
-záložní příkaz. Tlačítko **Přidat klíč na <label>** vrátí člověka na Launchpad
-Mašiny s `#add_key=<veřejný klíč>`; stránka klíč předvyplní a člověk klikne
+záložní příkaz. Tlačítko **Přidat klíč na <label>** vrátí uživatele na Launchpad
+Mašiny s `#add_key=<veřejný klíč>`; stránka klíč předvyplní a uživatel klikne
 Přidat (server zůstává jediný, kdo zapisuje `authorized_keys`). Záložní
 one‑liner pro laptop bez Lazuria zůstává schovaný pod „Bez Launchpadu na
 notebooku“. `POST /api/setup/connections/remove` smaže jen to, co podle
@@ -283,10 +290,10 @@ ledgeru vlastnictví (`$LAZURIO_LAUNCHPAD_STATE_ROOT/runtime/network/connections
 Launchpad sám zapsal a co je pořád byte‑for‑byte jeho (ledger nese sha256
 confu i known_hosts a veřejný klíč): conf a připnutý host klíč jen při shodě
 digestu, soukromý klíč jen když ho vygeneroval a obě jeho poloviny jsou stále ty jeho (`.pub` text i sha256 soukromého klíče);
-cokoli člověk od té doby nahradil zůstává (`kept`). Ručně psaný
+cokoli uživatel od té doby nahradil zůstává (`kept`). Ručně psaný
 `~/.ssh/lazurio/<label>.conf` nebo `<label>.known_hosts` je v seznamu jen ke
 čtení a `connect` ho nikdy nepřepíše (`connection_unmanaged`). Klíč na Mašině
-zůstává, dokud ho tam člověk neodebere.
+zůstává, dokud ho tam uživatel neodebere.
 
 ### Zdrojové kódy: GitHub účet Mašiny
 
@@ -305,8 +312,8 @@ v `/etc/lazurio/lazurio.machine.json` přihlášení neomezuje. **Odhlásit**
 odebere z účtu SSH klíč této Mašiny a odhlásí `gh`, takže jde vrátit jakékoli
 přihlášení i rozbitou konfiguraci. Na Mašině s nasazeným
 `lazurio-for-github[bot]` nenabízí nic. Navazující tlačítka volají existující
-`POST /api/update` a `lazurio organization install <login> --role builder
---json`; na lokálním Launchpadu běží update stejně jako CLI z izolovaného
+`POST /api/update` a `lazurio organization install <login> --role
+module-contributor --json`; na lokálním Launchpadu běží update stejně jako CLI z izolovaného
 bundlu mimo pracovní checkout (`runIsolatedLazurioUpdate`), protože Launchpad
 sám běží z checkoutu, který aktualizuje, a engine by ho jinak odmítl
 (`runtime_not_isolated`); hostovaný resident je instalovaný mimo working root
@@ -324,7 +331,7 @@ Launchpad přijímá a při přepnutí prostoru sám udržuje stabilní hash rou
 
 - `/#/org/<URL-encoded company.slug>` otevře přesnou lokálně dostupnou
   Organizaci;
-- `/#/personalspace` otevře Personalspace Principála na této mašině. Route je
+- `/#/personalspace` otevře Personalspace uživatele na této mašině. Route je
   záměrně local-only a neobsahuje username, jméno ani osobní data;
 - `/` bez hash route zachová výchozí výběr a po načtení URL kanonizuje podle
   aktivního prostoru.
@@ -433,7 +440,10 @@ instalaci z verzovaného Bun lockfilu. První pokus zachová existující
 odvozený strom smaže a vytvoří znovu. Běžící managed aplikaci Server před
 změnou balíčků zastaví a znovu spustí pouze po ověřeném úspěchu. Selhání nechá
 danou aplikaci blokovanou; další Repair začne opět čistě. Balíčky jiných
-repozitářů se neskenují ani nemění.
+repozitářů se neskenují ani nemění. Balíček pod `organizations/` nebo
+`personalspace/`, jehož vlastní checkout v aktuálním inventáři chybí (třeba
+nevybraná Organizace při instalaci jedné Organizace), Lazurio root nezdědí:
+update ho neobnoví, nevyhodnotí ani nesestaví.
 
 Lazurio Launchpad čte Lazurio Root a Organization GEN3 manifesty:
 
@@ -486,7 +496,7 @@ ke každému slotu přidává `readiness.severity` (`ok` / `neutral` / `blocking
 - `missing_access` s `default_access: expected` je blokátor, protože modul má
   být dostupný každému kolegovi;
 - `missing_access` s `role_based`, `restricted` nebo `private` je neutrální jen
-  když principal-scoped `organization_roles` v gitignored
+  když user-scoped `organization_roles` v gitignored
   `launchpad.gen3.local.json` doloží, že žádná z rolí aktuálního Kolegy není
   mezi `required_roles`; bez lokálního role evidence zůstává fail-closed
   blokátorem;
@@ -583,9 +593,12 @@ Konkrétní verze aplikace ve svém `package.json` popíše, jak se spouští, a
 #### Pravidla aplikace
 
 Runtime má právě jeden `entrypoint` listener a může mít `auxiliary` listenery.
-Všechny patří k procesu spuštěnému přes `dev_script`; to je jediný lifecycle
-skript, který Launchpad spouští. `preview_script` a `build_script` jsou jen
-metadata.
+Všechny patří k jednomu procesu App. Z worktree je to vždy `dev_script`. Z
+`main` na localhostu App s `build_output` běží jako sestavení
+(`build_script`) servírované statickým serverem Launchpadu a App se
+`start_script` jako tento skript v produkčním režimu; ostatní Apps z `main`
+spouští dál `dev_script` (decision 0212 bod 9, Module Standard kap. 4.7).
+`preview_script` je jen metadata.
 
 Každý listener odkazuje na lease Modulu. Main, verze a worktrees jedné
 aplikace tím používají přesně stejné lease; číselný port, `allocation`, `host`
@@ -700,7 +713,7 @@ V Lazurio rootu s více Organizacemi platí:
 ## Personalspace (decision 0051, CAC-0048)
 
 Personalspace je **oddělená privátní discovery lane** vedle Organization
-discovery. Materializuje pouze osobní prostor Principála této mašiny; jde o
+discovery. Materializuje pouze osobní prostor uživatele této mašiny; jde o
 privátní repo
 `<username>/<username>_GEN3` na osobním GitHubu, mimo firemní GitHub organizace.
 
@@ -729,11 +742,16 @@ personalspace/*/gbrain/                        (Obsidian-compatible markdown vau
   gbrain), jen se nahlásí chyba.
 - Buddy binding je volitelný. Je-li přítomný, validuje se celý; není-li
   přítomný, vlastník dál používá osobní moduly i gbrain bez placeholder identity.
-- Verzovaný Buddy binding musí mít
-  `deployment_target: owner-dedicated-personalspace-vps` a
-  `local_execution: forbidden`. Buddy není personal app a Launchpad mu
-  neposkytuje Install/Start/Stop/Restart ani localhost fallback; smí zobrazit
-  pouze hosted prezentační metadata a schválený odkaz.
+- Verzovaný Buddy binding podle decision 0210 má
+  `runtime.deployment_target: owner-personal-environment` a
+  `hermes.software_repo: Lazurio/hermes-agent`, bez `runtime.github_repo`
+  a `runtime.local_execution`: Buddy běží v Osobním Prostředí svého uživatele.
+  Dosavadní hostovaný blok (`owner-dedicated-personalspace-vps`,
+  `local_execution: forbidden`, `runtime.github_repo`) zůstává validní do
+  migrace své instalace a Doctor ho hlásí jako deprecation warning (DEV-6676).
+  Buddy není personal app a Launchpad mu neposkytuje
+  Install/Start/Stop/Restart; smí zobrazit pouze prezentační metadata
+  a schválený odkaz.
 - `modules.manifest.json` drží **identický kontrakt jako Organizace** (stejné
   `module_slots[]`, stejné readiness stavy `available`/`missing_access`/`planned_slot`).
   Modul bez lokálního checkoutu s deklarovaným repo je `missing_access`; jde o
@@ -747,7 +765,7 @@ personalspace/*/gbrain/                        (Obsidian-compatible markdown vau
 - Přesný listener osobní aplikace vlastní její `lazurio.module.json`.
   Organization `module_port_pool` se na Personalspace nevztahuje a neslouží
   jako root-wide rezervace čísel.
-- Prostor Principála mašiny určuje výhradně gitignored
+- Prostor uživatele mašiny určuje výhradně gitignored
   `launchpad.gen3.local.json` → `personalspace_owner`. Bez něj se žádný prostor
   nematerializuje; cizí mount vyvolá failure (decision 0091).
 
@@ -841,7 +859,7 @@ Doctor report zároveň obsahuje platform, Git a `.gitignore` checks:
 Tyto checks jsou součást stejného JSON reportu, který čte Launchpad přes
 `/api/doctor`.
 
-Z Lazurio Rootu existují stejné spouštěče pro lidi:
+Z Lazurio Rootu existují stejné spouštěče pro uživatele:
 
 - macOS: `Launchpad.command`
 - Windows: `Launchpad.cmd` nebo `Launchpad.ps1`
@@ -907,13 +925,63 @@ nepřijme. Čistá oprava starý `node_modules` neuchovává: je to odvozený ca
 který lze z autoritativního lockfilu znovu vytvořit. Source ani jiná Git data
 nepřepisuje odhadem.
 
+Kód App (`Install`, `Repair`, start, sestavení App z `main` a její
+`start_script`, obnovu balíčků i sestavení po `lazurio update`)
+spouští přesně Bun, který App připíná v `package.json#packageManager`
+(`bun@x.y.z`, decision 0171 s dodatkem z 2026-10-24). Je to runtime App, ne
+nástroj uživatele: použije se Bun uživatele, když hlásí přesně tuto verzi
+(nic se nestahuje a prostředí App zůstává beze změny), jinak verze z mezipaměti
+runtime Lazuria, jinak ji Lazurio jednou ověřeně stáhne Bunovým vlastním
+instalátorem z oficiálního registru npm (`bun add --exact --ignore-scripts
+@oven/bun-<cíl>@<verze>` v soukromé složce s vlastním `package.json`, domovem
+a cache; integrita sha512, žádné instalační skripty, program musí hlásit
+přesnou verzi) a umístí ji jedním přejmenováním. Adresář verze jde v PATH
+procesů App na první místo, takže vnořený `bun`, `bun x` i `bunx` jsou tatáž
+verze. Mezipaměť sdílí s LazurioPlatform na téže mašině:
+`~/.local/share/lazurio/runtimes/bun/<verze>/`, změny jedné verze vylučuje
+jeden kernelový `flock` na `~/.local/share/lazurio/runtimes/bun.locks/<verze>`
+(soubor se nemaže, mrtvý držitel zámek uvolní). Na Windows leží mezipaměť
+v `%LOCALAPPDATA%\Lazurio\runtimes\bun\<verze>\` a zámek mezi procesy tam není,
+stejně jako v Platformě bez kvalifikovaného `flock`: dva procesy opravující
+tutéž rozbitou verzi se nevylučují, zůstává jen kontrola identity před
+odsunutím rozbité kopie a přejmenování jedním krokem. App bez přesného pinu
+běží Bunem uživatele jako dřív a vlastní procesy Lazuria, včetně statického
+serveru sestavení, zůstávají na Bunu, na kterém běží. Co nejde mít, Lazurio
+odmítne dřív, než cokoli zastaví, uvolní nebo spustí, a nikdy nepoužije
+jinou verzi: `runtime-unavailable` (registr
+neodpověděl), `runtime-integrity-failed`, `runtime-version-unknown`,
+`runtime-disk-full` (méně než 300 MB) nebo `runtime-unsupported-platform`.
+U App z `main`, která běží sestavená, je pin nového commitu, který nejde mít,
+neúspěšné sestavení nového klíče: běžící App i předchozí statické sestavení
+běží dál s nálezem (rozhodnutí 0212 bod 6, Module Standard kap. 4.7).
+Doctor tyto piny jen ukazuje v kontrole `launchpad.module_runtimes`: každou
+přesnou verzi, kterou namountované App připínají, s počtem App, zda ji
+mezipaměť pro tento systém drží, a velikost mezipaměti. Kontrola je vždy
+`ok`; nepřesný pin hlásí `MS-02` v `lazurio module setup`.
+
 Organization App může relativním `file:` specem deklarovat read-only package
 cíl v jiném checkoutu téže Organizace. Write a ancestor-resolution hranicí
-zůstává owning checkout; Lazurio přijme jen přesný canonical cíl a Bun
-link-farm, jehož všechny symlinky zůstávají uvnitř tohoto cíle. Změna owning
+zůstává owning checkout; Lazurio přijme jen přesný canonical cíl, Bun
+link-farm, jehož všechny symlinky zůstávají uvnitř tohoto cíle, a Bun isolated
+hardlink store, ve kterém je každý soubor totožný filesystem objekt (stejný
+device a inode) se souborem přesného cíle a strom se s cílem kryje jedna ku
+jedné. Prostá kopie, soubor navíc ani neúplný strom nejsou deklarovaná
+dependency. Změna owning
 repozitáře cíle zahrne do post-update obnovy i jinak nezměněného App consumera.
 Personalspace, template, absolutní/UNC cíle a cross-Organization odkazy tuto
 výjimku nezískávají.
+
+Na Windows Lazurio spouští `bun install --frozen-lockfile --linker=isolated`,
+a to Bunem, který App připíná, nebo bez přesného pinu Bunem uživatele (viz
+výše); volbu `--linker` zná Bun od verze
+1.2.19, takže ji umí každá verze od minima v `lazurio/toolchain.json`.
+Hoisted linker materializuje `file:` adresář přes kopírovací cestu, která pod
+ne-elevovaným účtem bez Developer Mode skončí `EPERM` bez ohledu na
+`--backend`; isolated linker přesný cíl hardlinkuje do `node_modules/.bun` a
+vystaví ho junction bez jakéhokoli privilegia. Lockfile je pro oba linkery
+byte-identický, takže frozen kontrakt platí beze změny. Důsledkem je
+pnpm-like layout bez hoistingu tranzitivních balíčků; App, která na Windows
+spoléhala na nedeklarovanou (phantom) dependency, ji musí deklarovat.
 
 `/api/apps` a `/api/apps/:id/health` vrací sdílený dependency stav
 `dependencies.state`, který používá stejné labely v UI i Doctor detailech:
@@ -949,7 +1017,9 @@ Runtime akční chyby z `Start`/`Install` vrací kromě `error`, `message` a
 `details` také `failure_kind`, když ho Launchpad umí určit. Aktuální hodnoty jsou
 `missing_dependencies`, `missing_script`, `port_conflict`, `bad_cwd`,
 `start_spawn_failed`, `unknown_early_exit` a dependency-state labely pro případy,
-kdy akci blokuje připravenost appky.
+kdy akci blokuje připravenost appky. Odmítnutí Bunu, který App připíná
+(`error: app_runtime_refused`, HTTP 409), nese jako `failure_kind` jeden
+z důvodů `runtime-*` výše a v `package_path` soubor, který verzi připíná.
 
 UI v1 je wireframe. Design není finální, ale každý ovládací prvek musí mít
 jasný mechanismus:
@@ -1006,15 +1076,16 @@ jasný mechanismus:
   Organizations jej mohou stabilně vlastnit, ale na jedné mašině běží daný
   listener vždy jen jednou a další explicitní Start/Open jej převezme.
 - `Logs` čte lokální log mimo Git.
-- **Synchronizovat** je jediná Git update akce pro netechnického Buildera.
-  Engine ověří přesný origin, fetchne `main`, uloží případné tracked,
+- **Synchronizovat** je jediná Git update akce pro netechnického Přispěvatele
+  modulu. Engine ověří přesný origin, fetchne `main`, uloží případné tracked,
   untracked i binary změny do pojmenovaného a ověřeného recovery stashe a
   tento stash automaticky neobnovuje ani nemaže. Cizí branch přepne zpět na
-  `main`, ale její commity zachová. Potom provede jen `pull --ff-only
-  --no-rebase` a stav znovu ověří. Lokální main commity, diverged historie,
-  nebezpečný detached stav nebo rozpracovaný merge/rebase/am vrátí `blocked`
-  s přesným tlačítkem/promptem **Vyřešit s Codexem**. Každé nové spuštění stav
-  znovu zjistí; nevzniká plan/apply/resume ani skrytý update journal.
+  `main`, ale její commity zachová. Potom provede jen
+  `pull --ff-only --no-rebase` a stav znovu ověří. Lokální main commity,
+  diverged historie, nebezpečný detached stav nebo rozpracovaný
+  merge/rebase/am vrátí `blocked` s přesným tlačítkem/promptem **Vyřešit s
+  Codexem**. Každé nové spuštění stav znovu zjistí; nevzniká plan/apply/resume
+  ani skrytý update journal.
 - Nový commit v Organization rootu může změnit manifest. Engine proto po
   update všech Organization rootů jednou znovu načte inventář a teprve pak
   aktualizuje namountovaná
@@ -1211,7 +1282,7 @@ time, action, key type and fingerprint to
 `$LAZURIO_LAUNCHPAD_STATE_ROOT/runtime/audit/ssh-access.jsonl` (no key
 material); if that line cannot be written, nothing changes, and a change that
 fails afterwards is appended as `"result": "failed"`. An existing `~/.ssh` is
-tightened to 0700 before any write. This adds no new boundary: the operator can edit the same
+tightened to 0700 before any write. This adds no new boundary: the user can edit the same
 file from a shell on the Machine. Headscale ACLs still decide which tailnet
 nodes may reach port 22.
 

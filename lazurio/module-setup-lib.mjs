@@ -21,7 +21,10 @@ import {
   runtimeListenerEnvironmentNames,
   validateDeclaredRuntime,
 } from "./core/runtime-contract-lib.mjs";
-import { organizationSlotRepositoryId } from "./core/organization-slot-scope-lib.mjs";
+import {
+  organizationSlotHomeOrganization,
+  organizationSlotRepositoryId,
+} from "./core/organization-slot-scope-lib.mjs";
 import { readOrganizationRoot } from "./core/organization-root-reader-lib.mjs";
 import { readAllModuleContracts } from "./module-port-lib.mjs";
 import { evaluateModuleStandard, moduleStandardIssues } from "./module-standard-lib.mjs";
@@ -432,6 +435,10 @@ export async function setupModule({
   adoptPort = null,
   failAfterWrite = null,
   beforePublish = null,
+  // MS-02 seams (evaluateModuleStandard); undefined keeps its defaults: the
+  // shipped lazurio/toolchain.json and the registry lookup.
+  toolchain = undefined,
+  isBunVersionPublished = undefined,
 } = {}) {
   const options = {
     lazurioRoot: resolve(lazurioRoot),
@@ -445,6 +452,8 @@ export async function setupModule({
     surface,
     tags,
     adoptPort,
+    toolchain,
+    isBunVersionPublished,
   };
   let plan;
   try {
@@ -565,7 +574,7 @@ export function renderHumanModuleSetup(report) {
     }
   }
   if (report.operator_assertions.length > 0) {
-    lines.push("Tvrzení operátora k review:");
+    lines.push("Tvrzení uživatele k review:");
     for (const assertion of report.operator_assertions) lines.push(`  - ${assertion}`);
   }
   return lines.join("\n");
@@ -709,6 +718,8 @@ async function planModuleStandard({
     organization: context.organization,
     organizations: policies.organizations,
     modules,
+    toolchain: options.toolchain,
+    isBunVersionPublished: options.isBunVersionPublished,
   });
   const nextWrites = [...writes];
   const fold = ({ path, value, expectedText }) => {
@@ -1045,7 +1056,7 @@ async function planExplicitAppModule({ options, context, manifestPath }) {
     throw actionRequired(
       "organization_port_pool_missing",
       `${context.company} nemá aktivní module_port_pool`,
-      "Organization Admin musí v Organization manifestu aktivovat stabilní module_port_pool.",
+      "Admin Organizace musí v Organization manifestu aktivovat stabilní module_port_pool.",
       context,
     );
   }
@@ -1247,13 +1258,22 @@ async function resolveModuleSetupContext(options) {
         && samePhysicalPath(targetCheckout.commonDirectory, canonicalCheckout.commonDirectory),
       );
       if (!exact && !linkedWorktree) continue;
+      const homeOrganization = organizationSlotHomeOrganization(slot);
+      if (homeOrganization !== null) {
+        throw new ModuleSetupActionRequired({
+          code: "guest_module_setup_refused",
+          message: `${slot.path} je hostující Modul Organizace ${homeOrganization}; Organizace ${organizationResource.organization.slug} ho jen hostuje ke čtení a nespouští, takže jeho konformanci tady setup neověřuje ani nemění`,
+          action: `Spusťte lazurio module setup nad checkoutem Modulu v domovské Organizaci ${homeOrganization}; změny jdou běžným pull requestem do jejího repozitáře.`,
+          context: fallbackContext(options),
+        });
+      }
       const policySource = `${organizationRoot}/Organization manifest`;
       const pool = normalizeOrganizationPortPool({ manifest: organizationResource, source: policySource });
       if (pool.issues.length > 0) {
         throw new ModuleSetupActionRequired({
           code: "organization_port_pool_invalid",
           message: pool.issues.join("; "),
-          action: "Organization Admin musí opravit Organization manifest#module_port_pool.",
+          action: "Admin Organizace musí opravit Organization manifest#module_port_pool.",
           context: fallbackContext(options),
         });
       }
@@ -1294,7 +1314,7 @@ async function resolveModuleSetupContext(options) {
       message: context.slot.status === "planned_slot"
         ? `${context.slot.path} je stále planned_slot`
         : "Owning Organization nemá platný company.slug",
-      action: "Organization Admin musí reviewovaně aktivovat slot a Git souřadnice před Module setupem.",
+      action: "Admin Organizace musí reviewovaně aktivovat slot a Git souřadnice před Module setupem.",
       context,
     });
   }

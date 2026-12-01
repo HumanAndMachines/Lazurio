@@ -4,7 +4,7 @@ Status: **cílový kontrakt a implementační plán CAC-0065**. Fresh-main task
 preflight a PR push preflight popsané níže jsou aktivní. `lazurio doctor`
 navíc lokálně reportuje nepovolené worktree cesty a jejich pozorovatelný Git
 stav, ale cleanup neklasifikuje ani neprovádí. Plánované `doctor worktrees ...`
-create/hydrate/cleanup příkazy zatím aktivním operátorským postupem nejsou.
+create/hydrate/cleanup příkazy zatím aktivním postupem uživatele nejsou.
 Aktivní Launchpad guarded create/publish lane už umí jeden edit worktree. Pokud
 jeho explicitně deklarovaná App vyžaduje aktivní child `repository_db_mount`,
 create navíc materializuje exact detached linked worktree ze zdravého
@@ -29,10 +29,16 @@ Aktuální podporovaný create kontrakt je:
 
 ```sh
 bun run worktrees:create -- --plan DEV-6500 --dry-run
+bun run worktrees:create -- --plan DEV-6500 --name exports-retry --dry-run
 bun run worktrees:create -- --plan DEV-6500 \
   --repository organizations/ExampleOrg_GEN3 \
   --dry-run
 ```
+
+Jeden worktree patří jednomu pull requestu. Bez `--name` vznikne kanonický
+environment plánu; každý další pull request téhož plánu dostane
+`--name <kebab-case>` a s ním vlastní environment `<KOD>-<name>`, branch
+`agent/<KOD>-<name>` a sidecar (oddíl Environment ID níže).
 
 Bez `--repository` je edit targetem Lazurio Root. Selector přijme pouze exact
 `organizations/<Org-mount>`, jehož nesymlinkovaná cesta, samostatný Git root,
@@ -50,7 +56,7 @@ externí cesta failne před mutací.
 
 ## Výsledek, který chceme
 
-Agent ani člověk nemá ručně rozhodovat:
+Agent ani uživatel nemá ručně rozhodovat:
 
 - kam worktree uložit;
 - zda použít `git clone`, `git worktree add` nebo dočasnou složku;
@@ -63,28 +69,43 @@ vytvoří kanonický filesystem, zapíše metadata, Launchpad jej načte ze stej
 read modelu a cleanup později vyhodnotí live Git/PR/Mission Control/runtime
 evidence.
 
-Environment ID se nevymýšlí v CLI. Je přesně basename kanonického Mission
-Control plan souboru bez `.yaml`, například
-`DEV-6500-installations-history`. Doctor plán najde podle unikátního kódu,
-ověří tvar `<PREFIX>-<čtyři číslice>-<kebab-case>` a použije basename jako
-adresář i sidecar prefix. Jeden plán tak může mít v jednom scope právě jeden
-environment. Opakované vytvoření stejné specifikace je idempotentní; stejný
-plán s jinou specifikací skončí vysvětleným konfliktem a vyžádá explicitní
-`hydrate`, `add-edit` nebo nový Mission Control plán.
+Environment ID se volně nevymýšlí a slouží jako adresář i sidecar prefix.
+Environment patří jednomu pull requestu, ne celému plánu, a ID má jeden ze
+dvou tvarů:
+
+- kanonický environment plánu: přesně basename kanonického Mission Control
+  plan souboru bez `.yaml`, například `DEV-6500-installations-history`.
+  Doctor plán najde podle unikátního kódu, ověří tvar
+  `<PREFIX>-<čtyři číslice>-<kebab-case>` a basename použije;
+- další pull request téhož plánu: `<KOD>-<name>`, kde `<KOD>` je kód plánu
+  a `<name>` kebab-case jméno do 64 znaků zvolené při create
+  (`--name exports-retry` → `DEV-6500-exports-retry`, branch
+  `agent/DEV-6500-exports-retry`). Sidecar odkazuje na tentýž plán (kód
+  i kanonickou cestu) a drží vlastní branch.
+
+Jeden plán tak smí v jednom scope vlastnit několik environmentů a souběžná
+vlákna jednoho plánu na sebe nečekají. Konflikt i idempotence se posuzují
+podle Environment ID, nikdy podle plánu: opakované vytvoření stejné
+specifikace téhož ID je idempotentní, totéž ID s jinou specifikací skončí
+vysvětleným konfliktem a vyžádá explicitní `hydrate`, `add-edit` nebo nové
+`--name`. Aktivní `worktrees:create` lane existující environment nikdy
+nepřepíše: přerušený create téhož ID bezpečně naváže na branch, kterou
+prokazatelně vlastní, a hotový environment skončí vysvětleným konfliktem.
 
 Environment ID je po vytvoření neměnné. Přejmenování nebo přesun Mission
-Control plan souboru je blokovaný, dokud vlastní živý environment. Pokud k
-renamu dojde mimo guarded flow, Doctor environment označí `needs_attention`;
-teprve explicitní `adopt --path <environment> --plan <code>` po ověření kódu,
-historie a nového locatoru smí vazbu opravit. Adopce nikdy sama nepřejmenuje
-adresář ani branch.
+Control plan souboru je blokovaný, dokud na něj odkazuje živý environment.
+Pokud k renamu dojde mimo guarded flow, Doctor environment označí
+`needs_attention`; teprve explicitní `adopt --path <environment> --plan <code>`
+po ověření kódu, historie a nového locatoru smí vazbu opravit. Adopce nikdy
+sama nepřejmenuje adresář ani branch.
 
 ## Neměnné invarianty
 
 1. Primární Lazurio, Organization a module checkouty jsou reference pro
    `main`; feature práci do nich nezapisujeme.
-2. Jedna Organization feature práce má jeden plan-owned Organization
-   environment.
+2. Každý pull request má vlastní plan-owned environment (u Organizace
+   Organization environment). Jeden plán jich smí vlastnit několik; každý
+   vzniká, žije a končí se svým pull requestem, ne s plánem.
 3. Organization environment drží přirozený tvar celé Organizace, ale každý
    nested repo zůstává samostatná Git historie a access hranice.
 4. Editovaný modul je skutečný Git worktree na plan-code branchi. Dependency
@@ -120,16 +141,16 @@ vlastní primary checkout. Pro změnu uvnitř jediného takového repa je kanoni
 cesta:
 
 ```text
-<repo>/.worktrees/root/<canonical-plan-basename>/
-<repo>/.worktrees/root/<canonical-plan-basename>.worktree.json
+<repo>/.worktrees/root/<environment-id>/
+<repo>/.worktrees/root/<environment-id>.worktree.json
 ```
 
 Agent nesmí založit sibling složku `<repo>-worktrees`, worktree v home,
 `~/.hermes/worktrees`, `/tmp` ani worktree jednoho repa uvnitř `.worktrees`
-jiného repa. Jeden cross-repo plán smí vlastnit po jednom environmentu v každém
-dotčeném repu, ale každý zůstává samostatná Git historie, branch a PR. Sidecar
-v consumer repu odkazuje na authority-relative Mission Control plán; samotný
-consumer repo nezačne držet jeho kopii.
+jiného repa. Jeden cross-repo plán smí vlastnit environmenty v každém
+dotčeném repu, vždy jeden na pull request; každý zůstává samostatná Git
+historie, branch a PR. Sidecar v consumer repu odkazuje na authority-relative
+Mission Control plán; samotný consumer repo nezačne držet jeho kopii.
 
 Dokud CAC-0065 nedodá guarded Doctor create akci, agent smí pro top-level repo
 použít ruční `git worktree add` jen na této cestě, se sidecarem a následnou
@@ -138,6 +159,34 @@ legacy stav; fail-closed `bun run worktrees:check` ověřuje umístění, metada
 Git zachování, ale jeho PASS není cleanup autorizace bez živého
 PR/runtime/writer gate. Toto je přechodový bootstrap, ne druhý
 dlouhodobý action layer.
+
+### Review checkout
+
+Review cizího pull requestu patří k plánu toho pull requestu, ale nic nemění.
+Reviewer, člověk, Task Agent i persona Organizace (preset Steward), založí jeho checkout jedním
+příkazem:
+
+```text
+bun run worktrees:review -- https://github.com/<owner>/<repo>/pull/<číslo>
+<repo>/.worktrees/review/<repo>-pr-<číslo>/              # detached na headu
+<repo>/.worktrees/review/<repo>-pr-<číslo>.worktree.json # plán, URL, head
+```
+
+Příkaz přečte pull request přes `gh`, ověří, že patří repozitáři z `origin`,
+vezme kód plánu z jeho branche (`agent/<KÓD>-…`), jinak z titulku
+(`(<KÓD>)`), a bez plánu odmítne. Sidecar
+(`companiesascode.review-checkout.v1`) drží kód plánu, URL a přesný head,
+takže worktree patří plánu jako každý jiný (0049). Mission Control
+Organizace, které plán patří, připojený být nemusí: review jde i v Prostředí,
+které reviewuje pull requesty víc Organizací. Inventura vede takový worktree
+jako `review` a `worktrees:check` ho odmítne bez sidecaru, na branchi nebo
+mimo reviewovaný head; vnořenou cestu pod `.worktrees/review/` bere jako
+legacy. Po verdiktu ho reviewer smaže
+`bun run worktrees:review -- --remove <PR URL>`. Příkaz nesmaže checkout,
+který odjel z reviewovaného headu, má změněné, staged nebo netrackované
+soubory, nebo jehož sidecar chybí či se nedá přečíst; ignorované soubory
+(nainstalované závislosti) zachování nebrání. Když v pull requestu začne měnit, jde to
+přes create lane jako každá změna.
 
 ## Aktivní freshness gate před taskem a PR pushem
 
@@ -188,8 +237,8 @@ merge, protože main i review evidence mohly mezitím zestárnout.
 Kanonická cesta:
 
 ```text
-<Lazurio>/.worktrees/root/<canonical-plan-basename>/
-<Lazurio>/.worktrees/root/<canonical-plan-basename>.worktree.json
+<Lazurio>/.worktrees/root/<environment-id>/
+<Lazurio>/.worktrees/root/<environment-id>.worktree.json
 ```
 
 Je to linked worktree veřejného Lazurio root repozitáře. Doctor z něj
@@ -207,8 +256,8 @@ Organization environment s vlastním plánem/access hranicí.
 Kanonická cesta:
 
 ```text
-organizations/<Org-mount>/.worktrees/root/<canonical-plan-basename>/
-organizations/<Org-mount>/.worktrees/root/<canonical-plan-basename>.worktree.json
+organizations/<Org-mount>/.worktrees/root/<environment-id>/
+organizations/<Org-mount>/.worktrees/root/<environment-id>.worktree.json
 ```
 
 Příklad pro změnu Installations a jeho test/build dependencies:
@@ -251,9 +300,9 @@ Každý member má jednu roli:
 | `edit` | plan-code branch | ano | ano, pokud má změny |
 | `dependency` | detached exact SHA | ne | ne |
 
-Dependency, kterou je potřeba změnit, se nesmí tiše editovat. Builder použije
-explicitní akci `add-edit`/`promote`; Doctor vytvoří branch, doplní member
-metadata a od té chvíle ji kontroluje jako další edit target.
+Dependency, kterou je potřeba změnit, se nesmí tiše editovat. Přispěvatel
+modulu použije explicitní akci `add-edit`/`promote`; Doctor vytvoří branch,
+doplní member metadata a od té chvíle ji kontroluje jako další edit target.
 
 Současná úzká Launchpad lane používá stejnou roli `dependency` pro aktivní
 `repository_db_mount` deklarovaný v `lazurio.runtime.required_module_slots`.
@@ -299,8 +348,10 @@ Pravidla validátoru:
   pattern;
 - chybějící access na `required: true` blokuje create;
 - chybějící access na optional dependency je viditelný warning;
-- productionspace dependency vyžaduje explicitní Organization/owner policy;
-- dependency je read-only, dokud ji builder explicitně nepovýší na `edit`.
+- productionspace dependency vyžaduje explicitní policy Organizace nebo
+  Vlastníka Organizace;
+- dependency je read-only, dokud ji Přispěvatel modulu explicitně nepovýší na
+  `edit`.
 
 `--with <profile>` podporuje přesně `test`, `build` a `runtime` a může se
 opakovat. Každý zvolený profil zahrne transitivní closure stejnojmenných hran:
@@ -507,7 +558,7 @@ odvozuje při každém status/cleanup běhu. Sidecar smí držet timestampovaný
 cache/readback, ale report musí jasně ukázat jeho stáří.
 
 `conversation_origin` je gitignored lokální vodítko k původní relaci:
-`machine_ref`, harness `surface` a opaque `thread_id`. Operátor podle něj může
+`machine_ref`, harness `surface` a opaque `thread_id`. Uživatel podle něj může
 dohledat chat k nedokončenému worktree. Údaj je orientační, editovatelný a
 podvrhnutelný; není identitou, atribucí, auditním důkazem ani oprávněním.
 GitHub zůstává autoritou přístupů a commitové atribuce.
@@ -573,6 +624,11 @@ Report per environment obsahuje:
 
 ## Lifecycle a cleanup state
 
+Lifecycle se počítá pro každý environment zvlášť a sleduje jeho pull
+request. Stav Mission Control plánu ani ostatní environmenty téhož plánu ho
+neovlivňují: environment mergnutého PR se uklízí hned, i když plán dál běží
+v jiných environmentech.
+
 Jednotná cleanup taxonomie:
 
 | Stav | Význam |
@@ -580,6 +636,7 @@ Jednotná cleanup taxonomie:
 | `active` | Práce nebo review pokračuje. |
 | `handoff` | Branch je pushnutá a čeká na převzetí jiným ownerem. |
 | `needs_attention` | Nejasný owner/PR, dirty dependency, orphan, missing path nebo jiný blocker. |
+| `review` | Odpojený review checkout v `.worktrees/review/` se sidecarem plánu; maže ho reviewer po verdiktu. |
 | `ready_to_delete` | Všechny níže uvedené guardy právě prošly. |
 | `missing_path` | Sidecar nebo Git registrace ukazuje na neexistující cestu; kandidát na repair/prune, ne běžný cleanup. |
 | `invalid` | Kontrakt nebo containment je porušený; žádná runtime/destruktivní akce. |
@@ -598,8 +655,9 @@ Environment je `ready_to_delete`, jen když současně platí:
    recovery bundle;
 6. žádný runtime proces nepoužívá environment path;
 7. žádný active/handoff writer environment stále nevlastní;
-8. Mission Control plán je terminální (`done` nebo explicitně `archived` /
-   abandoned podle kontraktu);
+8. o úklidu rozhoduje pull request environmentu (guard 9), ne Mission Control
+   plán: stav plánu cleanup nepodmiňuje ani neautorizuje a plán smí mít další
+   živé environmenty;
 9. každý edit member splní právě jednu PR větev: (a) vůbec nevytvořil změnu —
    `HEAD == base_sha`, strom je clean a nemá outgoing commit — takže PR není
    potřeba; (b) jeho exact-head PR je `MERGED`; nebo (c) je `CLOSED` bez merge

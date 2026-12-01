@@ -2,7 +2,7 @@
   "schema_version": "conglomerate.skills.v0",
   "claude_compatibility": "tracked-derived-mirror",
   "policy": {
-    "principle": "Opakovatelné postupy pro Buddy a AI kolegy v Launchpad rootu patří do .agents/skills.",
+    "principle": "Opakovatelné postupy pro agenty a Buddyho v Launchpad rootu patří do .agents/skills.",
     "directory": ".agents/skills",
     "required_headings": [
       "## Kdy použít",
@@ -19,6 +19,17 @@
         "github-pull-requests",
         "cross-organization-sweep",
         "pr-closeout"
+      ],
+      "required": false
+    },
+    {
+      "slug": "henry-review",
+      "path": ".agents/skills/henry-review/SKILL.md",
+      "applies_to": [
+        "github-pull-requests",
+        "persona-review",
+        "mausbot-github-intake",
+        "pr-handoff"
       ],
       "required": false
     },

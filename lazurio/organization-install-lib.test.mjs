@@ -15,15 +15,18 @@ import {
 } from "./core/organization-activation-lib.mjs";
 import { CANONICAL_GIT_FETCH_REFSPEC } from "./core/git-materialization-lib.mjs";
 import { parseBrokeredGitHubEnvironment } from "./core/brokered-github-lib.mjs";
+import { githubRoleReadinessUnavailable } from "./core/github-builder-readiness-lib.mjs";
 import {
   installOrganization,
   observeOrganizationInstallIdentity,
   observeOrganizationInstallSource,
   organizationInstallExitCode,
+  renderHumanOrganizationInstall,
 } from "./organization-install-lib.mjs";
 
 const roots = [];
 const ids = Object.freeze({ organization: "314957563", repository: "42424242" });
+const gen4RepositoryId = "52525252";
 const login = "ExampleOrganization";
 const fullName = `${login}/${login}_GEN3`;
 const fakeHttpsRemote = `https://github.com/${fullName}.git`;
@@ -58,7 +61,12 @@ test("provider resolves a human login to immutable root identity using read-only
       read_url: fakeHttpsRemote,
     },
   });
-  expect(calls.length).toBe(6);
+  // auth, orgs, the GEN4 probe (404), the GEN3 repository and its three documents.
+  expect(calls.length).toBe(7);
+  expect(calls.map((call) => call.args[1]).filter((endpoint) => /^repos\/[^/]+\/[^/]+$/u.test(endpoint ?? ""))).toEqual([
+    `repos/${login}/${login}_GEN4`,
+    `repos/${fullName}`,
+  ]);
   for (const call of calls) {
     expect(["api", "auth"]).toContain(call.args[0]);
     expect(call.args).not.toContain("--method");
@@ -70,8 +78,8 @@ test("provider resolves a human login to immutable root identity using read-only
 test("Builder install readiness on a hosted Team Machine covers only that Team's selection", () => {
   const documents = scaffoldDocuments();
   const team = (slug) => ({ slug, display_name: slug });
-  documents.company.teams.push(team("iotor-team"), team("energo"), team("tereza"), team("jakub"));
-  documents.modules.teams.push(team("iotor-team"), team("energo"), team("tereza"), team("jakub"));
+  documents.company.teams.push(team("acme-team"), team("business"), team("alena"), team("bob"));
+  documents.modules.teams.push(team("acme-team"), team("business"), team("alena"), team("bob"));
   const moduleSlot = (slug, teams) => ({
     path: `workspace/${slug}`,
     slug,
@@ -83,8 +91,8 @@ test("Builder install readiness on a hosted Team Machine covers only that Team's
     git: { url: `git@github.com:${login}/${slug}.git`, branch: "main" },
   });
   documents.modules.module_slots.push(
-    moduleSlot("knowledgebase", ["iotor-team", "tereza", "jakub"]),
-    moduleSlot("energo-offers", ["energo"]),
+    moduleSlot("knowledgebase", ["acme-team", "alena", "bob"]),
+    moduleSlot("business-offers", ["business"]),
   );
   const writable = new Set([fullName, `${login}/knowledgebase`]);
   const environmentFor = (environment) => ({ SystemRoot: "C:\\Windows", USERPROFILE: "C:\\Users\\Example", ...environment });
@@ -94,7 +102,7 @@ test("Builder install readiness on a hosted Team Machine covers only that Team's
     return (call) => {
       calls.push(call.args[1]);
       const endpoint = call.args[1];
-      if (endpoint === "user") return ok({ id: 51515151, login: "tereza-account" });
+      if (endpoint === "user") return ok({ id: 51515151, login: "alena-account" });
       const repository = /^repos\/([^/]+\/[^/]+)$/u.exec(endpoint ?? "")?.[1];
       const permissions = { push: writable.has(repository), pull: true };
       if (repository === fullName) return ok({ ...JSON.parse(base(call).stdout), permissions });
@@ -123,33 +131,33 @@ test("Builder install readiness on a hosted Team Machine covers only that Team's
     return { source, calls };
   };
 
-  const hosted = observe(hostedTeamEnvironment("tereza"));
+  const hosted = observe(hostedTeamEnvironment("alena"));
   expect(hosted.source, JSON.stringify(hosted.source.access)).toMatchObject({ ok: true, access: { status: "ready" } });
   expect(hosted.source.access.repositories.map((repository) => repository.full_name)).toEqual([
     fullName,
     `${login}/knowledgebase`,
   ]);
-  expect(hosted.calls.some((endpoint) => /energo|\/teams\/|memberships/u.test(endpoint ?? ""))).toBe(false);
+  expect(hosted.calls.some((endpoint) => /business|\/teams\/|memberships/u.test(endpoint ?? ""))).toBe(false);
 
   // Outside the hosted profile the gate keeps the full Organization scope.
   const local = observe({});
   expect(local.source).toMatchObject({ ok: false, code: "builder_access_not_ready" });
   expect(local.source.access.blockers).toEqual([expect.objectContaining({
     reason: "repository_write_missing",
-    repository: `${login}/energo-offers`,
+    repository: `${login}/business-offers`,
   })]);
 
   // An invalid, foreign or undeclared hosted binding never narrows the scope:
   // it fails closed before readiness reads a single repository.
   for (const [environment, code] of [
-    [{ ...hostedTeamEnvironment("tereza"), LAZURIO_TEAM_ID: "Not A Team" }, "workspace_configuration_invalid"],
-    [{ ...hostedTeamEnvironment("tereza"), LAZURIO_ORGANIZATION_SLUG: "another-organization" }, "hosted_organization_mismatch"],
+    [{ ...hostedTeamEnvironment("alena"), LAZURIO_TEAM_ID: "Not A Team" }, "workspace_configuration_invalid"],
+    [{ ...hostedTeamEnvironment("alena"), LAZURIO_ORGANIZATION_SLUG: "another-organization" }, "hosted_organization_mismatch"],
     [hostedTeamEnvironment("other-team"), "hosted_team_not_declared"],
   ]) {
     for (const role of ["builder", null]) {
       const rejected = observe(environment, role);
       expect(rejected.source).toMatchObject({ ok: false, code });
-      expect(rejected.calls.some((endpoint) => endpoint === "user" || /knowledgebase|energo/u.test(endpoint ?? ""))).toBe(false);
+      expect(rejected.calls.some((endpoint) => endpoint === "user" || /knowledgebase|business/u.test(endpoint ?? ""))).toBe(false);
     }
   }
 });
@@ -581,6 +589,69 @@ test("explicit Organization install materializes every active Workspace reposito
   expect((await runGit(["remote", "get-url", "origin"], { cwd: dataPath })).stdout).toBe(fakeWorkspaceDataRemote);
 });
 
+test("explicit Organization install materializes a guest Module's repository-db from its home Organization", async () => {
+  const fixture = await organizationWorkspaceRepositoryDbFixture({ guestHome: "HomeOrg" });
+  const remoteMap = new Map([
+    [fakeHttpsRemote, fixture.remote],
+    [fixture.workspaceDataRemote, fixture.dataRemote],
+  ]);
+  const report = await installOrganization({
+    rootPath: fixture.root,
+    githubLogin: login,
+    deps: {
+      observe: async () => sourceObservation({ documents: fixture.documents }),
+      reobserve: async () => ({ ok: true }),
+      runGit: translatedGitRunner(fixture.remote, remoteMap),
+      runPinnedChild: translatedPinnedGitRunner(fixture.remote, remoteMap),
+      runUpdate: async () => {
+        await ensureWorkspaceRepositoryDbParentCheckout(fixture);
+        return updateReport("current");
+      },
+    },
+  });
+  const dataPath = join(fixture.organizationRoot, "workspace", "HomeOrg_GEN3", "content-lazurio", "db");
+
+  expect(report).toMatchObject({ state: "updated", ok: true });
+  expect(report.convergence.results).toContainEqual(expect.objectContaining({
+    state: "updated",
+    reason: "repository_db_materialized",
+    path: `organizations/${login}_GEN3/workspace/HomeOrg_GEN3/content-lazurio/db`,
+  }));
+  expect((await runGit(["remote", "get-url", "origin"], { cwd: dataPath })).stdout).toBe(fixture.workspaceDataRemote);
+});
+
+test("a guest repository-db owned by anyone but its home Organization fails closed before any provider call", async () => {
+  const fixture = await organizationWorkspaceRepositoryDbFixture({ guestHome: "HomeOrg", guestDataOwner: login });
+  const dataProviderCalls = [];
+  const recordDataProviderCall = (runner) => async (args, options) => {
+    if (args.includes(fixture.workspaceDataRemote)) dataProviderCalls.push([...args]);
+    return runner(args, options);
+  };
+  const report = await installOrganization({
+    rootPath: fixture.root,
+    githubLogin: login,
+    deps: {
+      observe: async () => sourceObservation({ documents: fixture.documents }),
+      reobserve: async () => ({ ok: true }),
+      runGit: recordDataProviderCall(translatedGitRunner(fixture.remote)),
+      runPinnedChild: recordDataProviderCall(translatedPinnedGitRunner(fixture.remote)),
+      runUpdate: async () => {
+        await ensureWorkspaceRepositoryDbParentCheckout(fixture);
+        return updateReport("current");
+      },
+    },
+  });
+
+  expect(report).toMatchObject({ state: "blocked", ok: false });
+  expect(report.convergence.results).toContainEqual(expect.objectContaining({
+    state: "blocked",
+    reason: "repository_db_manifest_invalid",
+    message: expect.stringContaining("home_organization \"HomeOrg\""),
+  }));
+  expect(dataProviderCalls).toEqual([]);
+  expect(existsSync(join(fixture.organizationRoot, "workspace", "HomeOrg_GEN3", "content-lazurio", "db"))).toBe(false);
+});
+
 test("inactive Workspace repository-db remains absent", async () => {
   const fixture = await organizationWorkspaceRepositoryDbFixture({ repositoryDbStatus: "inactive" });
   const report = await installOrganization({
@@ -632,15 +703,15 @@ test("role-scoped install inherits a restricted Workspace parent without touchin
 });
 
 test("hosted Team install leaves another Team's Workspace repository-db unselected with its parent", async () => {
-  // Iotor-like Machine: the person's work Team owns no Workspace Module, so
+  // A person's hosted work Machine whose Team owns no Workspace Module, so
   // the scoped update never materializes the parent and install must neither
   // select its data mount nor block on the absent parent.
-  const fixture = await organizationWorkspaceRepositoryDbFixture({ teams: ["iotor-team"] });
+  const fixture = await organizationWorkspaceRepositoryDbFixture({ teams: ["acme-team"] });
   const report = await installOrganization({
     rootPath: fixture.root,
     githubLogin: login,
     role: "builder",
-    environment: hostedTeamEnvironment("tereza"),
+    environment: hostedTeamEnvironment("alena"),
     deps: {
       observe: async () => ({ ...sourceObservation({ documents: fixture.documents }), access: roleReadiness("builder") }),
       reobserve: async () => ({ ok: true }),
@@ -657,7 +728,7 @@ test("hosted Team install leaves another Team's Workspace repository-db unselect
 });
 
 test("hosted Team install still materializes the Workspace repository-db of its own Module", async () => {
-  const fixture = await organizationWorkspaceRepositoryDbFixture({ teams: ["iotor-team"] });
+  const fixture = await organizationWorkspaceRepositoryDbFixture({ teams: ["acme-team"] });
   const remoteMap = new Map([
     [fakeHttpsRemote, fixture.remote],
     [fakeWorkspaceDataRemote, fixture.dataRemote],
@@ -665,7 +736,7 @@ test("hosted Team install still materializes the Workspace repository-db of its 
   const report = await installOrganization({
     rootPath: fixture.root,
     githubLogin: login,
-    environment: hostedTeamEnvironment("iotor-team"),
+    environment: hostedTeamEnvironment("acme-team"),
     deps: {
       observe: async () => sourceObservation({ documents: fixture.documents }),
       reobserve: async () => ({ ok: true }),
@@ -696,7 +767,7 @@ test("hosted Team install keeps the Mission Control repository-db in scope", asy
   const report = await installOrganization({
     rootPath: fixture.root,
     githubLogin: login,
-    environment: hostedTeamEnvironment("tereza"),
+    environment: hostedTeamEnvironment("alena"),
     deps: {
       observe: async () => sourceObservation({ documents: fixture.documents }),
       reobserve: async () => ({ ok: true }),
@@ -1052,8 +1123,9 @@ test("CLI exposes install without weakening activation flags", () => {
     stderr: "pipe",
   });
   expect(help.exitCode).toBe(0);
-  expect(help.stdout.toString()).toContain("lazurio organization install <github-login> [--role builder|steward] [--json]");
-  expect(help.stdout.toString()).not.toContain("lazurio organization install <github-login> [--role builder|steward] [--json] [--root");
+  expect(help.stdout.toString()).toContain("lazurio organization install <github-login> [--role module-contributor|module-maintainer] [--json]");
+  expect(help.stdout.toString()).not.toContain("lazurio organization install <github-login> [--role module-contributor|module-maintainer] [--json] [--root");
+  expect(help.stdout.toString()).toContain("builder a steward jsou zastaralé aliasy");
 
   const invalid = Bun.spawnSync([
     process.execPath,
@@ -1100,7 +1172,62 @@ test("CLI exposes install without weakening activation flags", () => {
     stderr: "pipe",
   });
   expect(invalidRole.exitCode).toBe(2);
-  expect(invalidRole.stderr.toString()).toContain("--role podporuje pouze hodnoty builder a steward");
+  expect(invalidRole.stderr.toString()).toContain("--role podporuje pouze hodnoty module-contributor a module-maintainer");
+});
+
+// Decision 0234: `--role` takes the role identifiers; `builder` and `steward`
+// stay deprecated aliases with a warning on stderr. The report keeps the
+// deployed values. Without gh on PATH the install blocks before any provider
+// call or materialization, so the CLI runs without side effects.
+test("CLI --role takes the 0234 identifiers and keeps builder and steward as deprecated aliases", async () => {
+  const home = await mkdtemp(join(tmpdir(), "lazurio-install-role-option-"));
+  roots.push(home);
+  const emptyBin = join(home, "bin");
+  await mkdir(emptyBin);
+  const runInstall = (role) => Bun.spawnSync([
+    process.execPath,
+    "lazurio/cli.mjs",
+    "organization",
+    "install",
+    login,
+    "--role",
+    role,
+    "--json",
+  ], {
+    cwd: join(import.meta.dirname, ".."),
+    env: { HOME: home, PATH: emptyBin },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+
+  for (const [option, deployed, alias] of [
+    ["module-contributor", "builder", null],
+    ["module-maintainer", "steward", null],
+    ["builder", "builder", "module-contributor"],
+    ["steward", "steward", "module-maintainer"],
+  ]) {
+    const result = runInstall(option);
+    const report = JSON.parse(result.stdout.toString());
+    expect(result.exitCode).toBe(1);
+    expect(report).toMatchObject({
+      state: "blocked",
+      access: { role: deployed, status: "blocked" },
+      scope: { role: deployed, restricted_slots: "exclude" },
+      target: { reason: "github_cli_unavailable" },
+    });
+    // The human report names the install WRITE gate by its option and says
+    // it is no proof of the Module role (review on #722).
+    const identifier = alias ?? option;
+    expect(renderHumanOrganizationInstall(report))
+      .toContain(`Access: blocked · instalační WRITE gate pro --role ${identifier} (roli modulu nedokazuje)`);
+    expect(renderHumanOrganizationInstall(report)).toContain(`Scope: ${identifier} · restricted sloty`);
+    const stderr = result.stderr.toString();
+    if (alias) {
+      expect(stderr).toContain(`--role ${option} je zastaralý alias; použijte --role ${alias}`);
+    } else {
+      expect(stderr).not.toContain("zastaralý alias");
+    }
+  }
 });
 
 test("Builder role blocks before materialization when provider observation did not prove readiness", async () => {
@@ -1121,10 +1248,22 @@ test("Builder role blocks before materialization when provider observation did n
 
   expect(report).toMatchObject({
     state: "blocked",
-    access: { authority: "github", role: "builder", status: "blocked" },
+    access: {
+      authority: "github",
+      role: "builder",
+      status: "blocked",
+      blockers: [{ reason: "builder_access_not_ready", message: "Instalační WRITE gate pro --role module-contributor neprošel nebo nešel ověřit; přesný důvod uvádí access.blockers." }],
+    },
     scope: { role: "builder", restricted_slots: "exclude" },
-    target: { reason: "builder_access_not_ready" },
+    target: {
+      reason: "builder_access_not_ready",
+      // An unverified observation is not proof of missing WRITE (review on #722).
+      message: "Instalační WRITE gate pro --role module-contributor neprošel nebo nešel ověřit; přesný důvod uvádí access.blockers.",
+    },
   });
+  const human = renderHumanOrganizationInstall(report);
+  expect(human).toContain("Access: blocked · instalační WRITE gate pro --role module-contributor (roli modulu nedokazuje)");
+  expect(human).not.toContain("nemá");
   expect(materialized).toBe(false);
   expect(existsSync(join(fixture.root, "organizations", `${login}_GEN3`))).toBe(false);
 });
@@ -1147,12 +1286,67 @@ test("Steward role blocks before materialization when provider observation did n
 
   expect(report).toMatchObject({
     state: "blocked",
-    access: { authority: "github", role: "steward", status: "blocked" },
+    access: {
+      authority: "github",
+      role: "steward",
+      status: "blocked",
+      blockers: [{ reason: "steward_access_not_ready", message: "Instalační WRITE gate pro --role module-maintainer neprošel nebo nešel ověřit; přesný důvod uvádí access.blockers." }],
+    },
     scope: { role: "steward", restricted_slots: "exclude" },
-    target: { reason: "steward_access_not_ready" },
+    target: {
+      reason: "steward_access_not_ready",
+      // An unverified observation is not proof of missing WRITE (review on #722).
+      message: "Instalační WRITE gate pro --role module-maintainer neprošel nebo nešel ověřit; přesný důvod uvádí access.blockers.",
+    },
   });
+  const human = renderHumanOrganizationInstall(report);
+  expect(human).toContain("Access: blocked · instalační WRITE gate pro --role module-maintainer (roli modulu nedokazuje)");
+  expect(human).not.toContain("nemá");
   expect(materialized).toBe(false);
   expect(existsSync(join(fixture.root, "organizations", `${login}_GEN3`))).toBe(false);
+});
+
+// Review on #722: a gate that could not be verified keeps the provider's own
+// blocker in the report; the summary in target.message and in the human
+// output never claims missing WRITE.
+test("a failed provider observation behind the --role gate is reported as unverified, not as missing WRITE", async () => {
+  for (const [deployed, identifier] of [["builder", "module-contributor"], ["steward", "module-maintainer"]]) {
+    const fixture = await organizationRemoteFixture();
+    let materialized = false;
+    const report = await installOrganization({
+      rootPath: fixture.root,
+      githubLogin: login,
+      role: identifier,
+      deps: {
+        observe: async () => ({
+          ...sourceObservation(),
+          access: githubRoleReadinessUnavailable(deployed, "provider_observation_failed", "GitHub vrátil HTTP 502 pro repos/ExampleOrganization/knowledgebase."),
+        }),
+        runPinnedChild: async () => {
+          materialized = true;
+          throw new Error("must not materialize");
+        },
+      },
+    });
+
+    expect(report).toMatchObject({
+      state: "blocked",
+      access: {
+        role: deployed,
+        status: "blocked",
+        blockers: [{ reason: "provider_observation_failed", message: "GitHub vrátil HTTP 502 pro repos/ExampleOrganization/knowledgebase." }],
+      },
+      scope: { role: deployed, restricted_slots: "exclude" },
+      target: {
+        reason: `${deployed}_access_not_ready`,
+        message: `Instalační WRITE gate pro --role ${identifier} neprošel nebo nešel ověřit; přesný důvod uvádí access.blockers.`,
+      },
+    });
+    const human = renderHumanOrganizationInstall(report);
+    expect(human).toContain("! GitHub vrátil HTTP 502 pro repos/ExampleOrganization/knowledgebase.");
+    expect(human).not.toContain("nemá");
+    expect(materialized).toBe(false);
+  }
 });
 
 test("Steward install converges ordinary apps and the Mission Control data mount without touching the restricted root slot", async () => {
@@ -1462,6 +1656,27 @@ function sourceObservation({ documents = scaffoldDocuments() } = {}) {
   };
 }
 
+// A clean GEN4 root: canonical manifest and modules only, no company.gen3.json
+// and no compatibility block (LZD-0041 B and G1). The scaffold still founds
+// GEN3 roots, so the fixture re-binds a scaffolded manifest to the GEN4
+// repository instead of founding one.
+function cleanGen4Documents({ repositoryId = gen4RepositoryId } = {}) {
+  const scaffold = createOrganizationScaffold({
+    organization: {
+      id: ids.organization,
+      login,
+      slug: "lazurio-example-organization",
+      displayName: "Lazurio Example Organization",
+    },
+    repository: { id: ids.repository, name: `${login}_GEN3`, fullName, defaultBranch: "main" },
+  });
+  const files = new Map(scaffold.files.map((file) => [file.path, file.content]));
+  const canonical = JSON.parse(files.get("lazurio.organization.json"));
+  canonical.root_repository = { ...canonical.root_repository, locator: `${login}/${login}_GEN4`, repository_id: repositoryId };
+  delete canonical.compatibility;
+  return { company: null, modules: JSON.parse(files.get("modules.manifest.json")), canonical };
+}
+
 function scaffoldDocuments() {
   const scaffold = createOrganizationScaffold({
     organization: {
@@ -1573,31 +1788,42 @@ async function organizationWorkspaceRepositoryDbFixture({
   repositoryDbMaterialization = "repository_db_mount",
   parentAccess = "role_based",
   teams = ["lazurio"],
+  guestHome = null,
+  guestDataOwner = guestHome,
 } = {}) {
   const fixture = await organizationRemoteFixture();
   const organizationRoot = join(fixture.root, "organizations", `${login}_GEN3`);
   const documents = scaffoldDocuments();
+  // Hostující varianta (DEV-6694): stejný pár Modul + data mount, ale jako
+  // Modul domovské Organizace guestHome ve workspace/<guestHome>_GEN3/.
+  const parentSlotPath = guestHome ? `workspace/${guestHome}_GEN3/content-lazurio` : "workspace/content-lazurio";
+  const workspaceDataRemote = guestHome
+    ? `git@github.com:${guestDataOwner}/content-lazurio-data.git`
+    : fakeWorkspaceDataRemote;
+  const guest = guestHome ? { home_organization: guestHome } : {};
   documents.modules.module_slots.push(
     {
-      path: "workspace/content-lazurio",
+      path: parentSlotPath,
       slug: "content-lazurio",
+      ...guest,
       teams,
       source_of_truth: "git-native",
       status: "active",
       default_access: parentAccess,
       required_roles: ["team-member"],
-      git: { url: `git@github.com:${login}/content-lazurio.git`, branch: "main" },
+      git: { url: `git@github.com:${guestHome ?? login}/content-lazurio.git`, branch: "main" },
     },
     {
-      path: "workspace/content-lazurio/db",
+      path: `${parentSlotPath}/db`,
       slug: "content-lazurio-data",
+      ...guest,
       teams,
       source_of_truth: "repository-db:v3",
       status: repositoryDbStatus,
       default_access: "role_based",
       required_roles: ["team-member"],
       materialization: repositoryDbMaterialization,
-      git: { url: fakeWorkspaceDataRemote, branch: "v3" },
+      git: { url: workspaceDataRemote, branch: "v3" },
     },
   );
   await writeFile(join(fixture.source, "company.gen3.json"), `${JSON.stringify(documents.company, null, 2)}\n`);
@@ -1614,7 +1840,7 @@ async function organizationWorkspaceRepositoryDbFixture({
   await runGit(["add", "repository-db.yaml"], { cwd: dataSource });
   await runGit(["commit", "-m", "Add Workspace repository-db fixture"], { cwd: dataSource });
   await runGit(["push", "origin", "v3"], { cwd: dataSource });
-  return { ...fixture, organizationRoot, documents, dataRemote };
+  return { ...fixture, organizationRoot, documents, dataRemote, parentSlotPath, workspaceDataRemote };
 }
 
 async function ensureRepositoryDbParentCheckout(fixture) {
@@ -1630,7 +1856,7 @@ async function ensureRepositoryDbParentCheckout(fixture) {
 }
 
 async function ensureWorkspaceRepositoryDbParentCheckout(fixture) {
-  const parentPath = join(fixture.organizationRoot, "workspace", "content-lazurio");
+  const parentPath = join(fixture.organizationRoot, ...(fixture.parentSlotPath ?? "workspace/content-lazurio").split("/"));
   if (existsSync(join(parentPath, ".git"))) return parentPath;
   const parentRemote = join(fixture.root, "content-lazurio-remote.git");
   await mkdir(dirname(parentPath), { recursive: true });
@@ -1694,13 +1920,54 @@ function updateReport(state) {
   };
 }
 
-function providerFixture({ calls, documents, privateRepository = false }) {
+// `gen3: null` makes the GEN3 candidate absent; `gen4` (absent by default)
+// adds `<login>_GEN4` with its own documents (LZD-0041 G1).
+// `failures` maps a contents endpoint (`<owner>/<repo>/<path>`) to an HTTP
+// status the read fails with.
+function providerFixture({ calls, documents, privateRepository = false, gen3 = true, gen4 = null, failures = {} }) {
   const encoded = (value) => Buffer.from(`${JSON.stringify(value)}\n`).toString("base64");
+  const notFound = { status: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" };
+  const gen4FullName = `${login}/${login}_GEN4`;
   return (call) => {
     calls.push(call);
     if (call.args[0] === "auth") return { status: 0, stdout: "", stderr: "" };
     const endpoint = call.args[1];
+    const failing = Object.entries(failures).find(([key]) => {
+      const [owner, repo, ...path] = key.split("/");
+      return endpoint === `repos/${owner}/${repo}/contents/${path.join("/")}?ref=main`;
+    });
+    if (failing) return { status: 1, stdout: "", stderr: `gh: Request failed (HTTP ${failing[1]})` };
     if (endpoint === `orgs/${login}`) return ok({ id: Number(ids.organization), login });
+    if (endpoint === `repos/${gen4FullName}`) {
+      if (gen4 === null) return notFound;
+      return ok({
+        id: Number(gen4.id ?? gen4RepositoryId),
+        name: `${login}_GEN4`,
+        full_name: gen4FullName,
+        default_branch: "main",
+        private: privateRepository,
+        clone_url: `https://github.com/${gen4FullName}.git`,
+        ssh_url: `git@github.com:${gen4FullName}.git`,
+        owner: { id: Number(ids.organization), login },
+      });
+    }
+    if (endpoint?.startsWith(`repos/${gen4FullName}/contents/`)) {
+      const document = {
+        "company.gen3.json": gen4.documents.company,
+        "modules.manifest.json": gen4.documents.modules,
+        "lazurio.organization.json": gen4.documents.canonical,
+      }[endpoint.slice(`repos/${gen4FullName}/contents/`.length).replace(/\?ref=main$/u, "")];
+      return document === null || document === undefined ? notFound : ok({ encoding: "base64", content: encoded(document) });
+    }
+    if (endpoint?.startsWith(`repos/${fullName}`) && gen3 === null) return notFound;
+    if (gen3 !== true && endpoint?.startsWith(`repos/${fullName}/contents/`)) {
+      const document = {
+        "company.gen3.json": gen3.company,
+        "modules.manifest.json": gen3.modules,
+        "lazurio.organization.json": gen3.canonical,
+      }[endpoint.slice(`repos/${fullName}/contents/`.length).replace(/\?ref=main$/u, "")];
+      return document === null || document === undefined ? notFound : ok({ encoding: "base64", content: encoded(document) });
+    }
     if (endpoint === `repos/${fullName}`) {
       return ok({
         id: Number(ids.repository),
@@ -1801,4 +2068,264 @@ for (const fault of ["dirty", "foreign", "branch", "unknown", "symlink", "tracke
   expect(existsSync(join(fixture.parent, "app"))).toBe(false);
   expect((await lstat(fixture.db)).ino).toBe(before.ino);
   expect((await runGit(["rev-parse", "HEAD"], { cwd: fixture.db })).stdout).toBe(head);
+});
+
+
+// LZD-0041 G1: install probes `<login>_GEN4` and `<login>_GEN3` and takes the
+// root its own documents declare; GEN4 wins when both declare themselves.
+test("G1: install observes a clean GEN4 root without company.gen3.json or compatibility", () => {
+  const calls = [];
+  const source = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls, documents: scaffoldDocuments(), gen3: null, gen4: { documents: cleanGen4Documents() } }),
+  });
+  expect(source).toMatchObject({
+    ok: true,
+    repository: { id: gen4RepositoryId, name: `${login}_GEN4`, full_name: `${login}/${login}_GEN4` },
+    documents: { company: null },
+    resource: { organization: { slug: "lazurio-example-organization" }, root_repository: { locator: `${login}/${login}_GEN4` } },
+  });
+});
+
+test("G1: install keeps GEN3 while the GEN4 copy still declares GEN3, and takes GEN4 once both declare themselves", () => {
+  const gen3Documents = scaffoldDocuments();
+  const copyDeclaringGen3 = { documents: { ...gen3Documents } };
+  const keep = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: gen3Documents, gen4: copyDeclaringGen3 }),
+  });
+  expect(keep).toMatchObject({ ok: true, repository: { id: ids.repository, full_name: fullName } });
+
+  const both = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: gen3Documents, gen4: { documents: cleanGen4Documents() } }),
+  });
+  expect(both).toMatchObject({ ok: true, repository: { id: gen4RepositoryId, full_name: `${login}/${login}_GEN4` } });
+});
+
+test("G1: an unreadable GEN4 candidate stops the install instead of falling back to GEN3 (Pablo's review of #734)", () => {
+  for (const status of [500, 403]) {
+    const source = observeOrganizationInstallSource({
+      githubLogin: login,
+      resolveGitHubCli: () => "/usr/bin/gh",
+      runGitHubCli: providerFixture({
+        calls: [],
+        documents: scaffoldDocuments(),
+        gen4: { documents: cleanGen4Documents() },
+        failures: { [`${login}/${login}_GEN4/modules.manifest.json`]: status },
+      }),
+    });
+    expect(source.ok, `HTTP ${status}`).toBe(false);
+    expect(source.code).toBe(status === 403 ? "github_access_denied" : "github_transport_failed");
+  }
+});
+
+test("G1: a GEN4 candidate without root documents (HTTP 404) stays empty beside a working GEN3", () => {
+  const source = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: scaffoldDocuments(), gen4: { documents: {} } }),
+  });
+  expect(source).toMatchObject({ ok: true, repository: { id: ids.repository, full_name: fullName } });
+});
+
+test("G1: a GEN4 root declared by its own manifest but missing modules.manifest.json stops the install instead of falling back to GEN3 (Pablo's review of #734)", () => {
+  const incomplete = { documents: { ...cleanGen4Documents(), modules: null } };
+  const source = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: scaffoldDocuments(), gen4: incomplete }),
+  });
+  expect(source).toMatchObject({ ok: false, code: "root_repository_incomplete" });
+
+  const alone = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: scaffoldDocuments(), gen3: null, gen4: incomplete }),
+  });
+  expect(alone.ok).toBe(false);
+});
+
+test("G1: a GEN4 copy with only modules.manifest.json, declaring nothing, stays empty beside a working GEN3", () => {
+  const source = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: scaffoldDocuments(), gen4: { documents: { modules: cleanGen4Documents().modules } } }),
+  });
+  expect(source).toMatchObject({ ok: true, repository: { id: ids.repository, full_name: fullName } });
+});
+
+test("B: a failed read of an optional root document stops verification; only HTTP 404 means absent (Pablo's review of #734)", () => {
+  for (const path of ["company.gen3.json", "lazurio.organization.json"]) {
+    for (const status of [500, 403]) {
+      const source = observeOrganizationInstallSource({
+        githubLogin: login,
+        resolveGitHubCli: () => "/usr/bin/gh",
+        runGitHubCli: providerFixture({ calls: [], documents: scaffoldDocuments(), failures: { [`${fullName}/${path}`]: status } }),
+      });
+      expect(source.ok, `${path} HTTP ${status}`).toBe(false);
+      expect(source.code).toBe(status === 403 ? "github_access_denied" : "github_transport_failed");
+    }
+  }
+});
+
+test("G1: two root candidates without a safe choice stop the install", () => {
+  const undeclared = scaffoldDocuments();
+  const foreign = structuredClone(undeclared);
+  delete foreign.company.forge_binding;
+  delete foreign.company.company.root_repository;
+  delete foreign.company.company.repository;
+  const source = observeOrganizationInstallSource({
+    githubLogin: login,
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli: providerFixture({ calls: [], documents: foreign, gen4: { documents: foreign } }),
+  });
+  expect(source).toMatchObject({ ok: false, code: "root_repository_ambiguous" });
+});
+
+// Decision N2 (LZD-0041): a GEN4 root installs into `organizations/X_GEN4`;
+// an Environment that still has `organizations/X_GEN3` keeps that folder
+// while its origin points at X_GEN4 until the folder is renamed.
+const gen4FullName = `${login}/${login}_GEN4`;
+const gen4HttpsRemote = `https://github.com/${gen4FullName}.git`;
+
+function gen4SourceObservation() {
+  const documents = cleanGen4Documents();
+  return {
+    ok: true,
+    organization: { id: ids.organization, login, label: "GitHub Organization" },
+    repository: {
+      id: gen4RepositoryId,
+      name: `${login}_GEN4`,
+      full_name: gen4FullName,
+      default_branch: "main",
+      private: false,
+      clone_url: gen4HttpsRemote,
+      ssh_url: `git@github.com:${gen4FullName}.git`,
+      read_url: gen4HttpsRemote,
+    },
+    documents,
+    resource: resolveOrganizationRootDocuments({
+      companyManifest: null,
+      modulesManifest: documents.modules,
+      canonicalManifest: documents.canonical,
+    }).resource,
+  };
+}
+
+async function gen4RemoteFixture() {
+  const root = await mkdtemp(join(tmpdir(), "lazurio-organization-install-gen4-"));
+  roots.push(root);
+  await mkdir(join(root, "organizations"), { recursive: true });
+  const source = join(root, "source");
+  const remote = join(root, "remote.git");
+  await initGitRepo(source, { remotePath: remote });
+  const { canonical, modules } = cleanGen4Documents();
+  await writeFile(join(source, "lazurio.organization.json"), `${JSON.stringify(canonical, null, 2)}\n`);
+  await writeFile(join(source, "modules.manifest.json"), `${JSON.stringify(modules, null, 2)}\n`);
+  await runGit(["add", "--all"], { cwd: source });
+  await runGit(["commit", "-m", "Clean GEN4 root"], { cwd: source });
+  await runGit(["push", "origin", "main"], { cwd: source });
+  const remotes = new Map([[gen4HttpsRemote, remote]]);
+  const updates = [];
+  const deps = {
+    observe: async () => gen4SourceObservation(),
+    reobserve: async () => ({ ok: true }),
+    runGit: translatedGitRunner(remote, remotes),
+    runPinnedChild: translatedPinnedGitRunner(remote, remotes),
+    runUpdate: async ({ organizations }) => {
+      updates.push(organizations);
+      return updateReport("current");
+    },
+  };
+  return { root, remote, deps, updates };
+}
+
+async function cloneInto(fixture, folder, origin) {
+  const path = join(fixture.root, "organizations", folder);
+  expect((await runGit(["clone", "--branch", "main", fixture.remote, path], { cwd: fixture.root })).ok).toBe(true);
+  await runGit(["remote", "set-url", "origin", origin], { cwd: path });
+  return path;
+}
+
+test("N2: a new install of a clean GEN4 root materializes organizations/X_GEN4", async () => {
+  const fixture = await gen4RemoteFixture();
+  const report = await installOrganization({ rootPath: fixture.root, githubLogin: login, deps: fixture.deps });
+  expect(report).toMatchObject({
+    state: "updated",
+    ok: true,
+    organization: { repository: gen4FullName, repository_id: gen4RepositoryId },
+    target: { state: "updated", reason: "root_materialized", path: `organizations/${login}_GEN4` },
+  });
+  expect(existsSync(join(fixture.root, "organizations", `${login}_GEN4`, "lazurio.organization.json"))).toBe(true);
+  expect(existsSync(join(fixture.root, "organizations", `${login}_GEN4`, "company.gen3.json"))).toBe(false);
+  expect(fixture.updates[0]).toEqual([{
+    slug: "lazurio-example-organization",
+    display_name: "Lazurio Example Organization",
+    path: `organizations/${login}_GEN4`,
+    status: "active",
+    default_branch: "main",
+    repository: gen4HttpsRemote,
+  }]);
+});
+
+test("N2: an existing organizations/X_GEN3 folder whose origin moved to X_GEN4 stays the root folder", async () => {
+  const fixture = await gen4RemoteFixture();
+  await cloneInto(fixture, `${login}_GEN3`, gen4HttpsRemote);
+  const report = await installOrganization({ rootPath: fixture.root, githubLogin: login, deps: fixture.deps });
+  expect(report).toMatchObject({
+    state: "current",
+    ok: true,
+    target: { state: "current", reason: "root_current", path: `organizations/${login}_GEN3` },
+  });
+  expect(existsSync(join(fixture.root, "organizations", `${login}_GEN4`))).toBe(false);
+  expect(fixture.updates[0][0].path).toBe(`organizations/${login}_GEN3`);
+});
+
+test("N2: a case-folded organizations/x_gen3 folder blocks a GEN4 install instead of materializing a second root (Codex review of #734)", async () => {
+  const fixture = await gen4RemoteFixture();
+  const report = await installOrganization({
+    rootPath: fixture.root,
+    githubLogin: login,
+    deps: {
+      ...fixture.deps,
+      readDirectory: async () => [`${login}_GEN3`.toLowerCase()],
+    },
+  });
+  expect(report).toMatchObject({
+    state: "blocked",
+    target: { reason: "materialization_target_case_collision" },
+  });
+  expect(existsSync(join(fixture.root, "organizations", `${login}_GEN4`))).toBe(false);
+  expect(fixture.updates).toEqual([]);
+});
+
+test("N2: a renamed organizations/X_GEN4 folder is the root folder", async () => {
+  const fixture = await gen4RemoteFixture();
+  await cloneInto(fixture, `${login}_GEN4`, gen4HttpsRemote);
+  const report = await installOrganization({ rootPath: fixture.root, githubLogin: login, deps: fixture.deps });
+  expect(report).toMatchObject({ state: "current", target: { reason: "root_current", path: `organizations/${login}_GEN4` } });
+});
+
+test("N2: an X_GEN3 folder still on the GEN3 origin is not silently switched to the GEN4 root", async () => {
+  const fixture = await gen4RemoteFixture();
+  await cloneInto(fixture, `${login}_GEN3`, fakeHttpsRemote);
+  const report = await installOrganization({ rootPath: fixture.root, githubLogin: login, deps: fixture.deps });
+  expect(report).toMatchObject({
+    state: "blocked",
+    target: { reason: "root_git_identity_mismatch", path: `organizations/${login}_GEN3` },
+  });
+  expect(fixture.updates).toHaveLength(0);
+});
+
+test("N2: two folders for one Organization are never guessed between", async () => {
+  const fixture = await gen4RemoteFixture();
+  await cloneInto(fixture, `${login}_GEN3`, gen4HttpsRemote);
+  await cloneInto(fixture, `${login}_GEN4`, gen4HttpsRemote);
+  const report = await installOrganization({ rootPath: fixture.root, githubLogin: login, deps: fixture.deps });
+  expect(report).toMatchObject({ state: "blocked", target: { reason: "organization_mount_ambiguous" } });
+  expect(fixture.updates).toHaveLength(0);
 });

@@ -2,7 +2,8 @@ import { readFile } from "fs/promises";
 import { dirname, posix, win32 } from "path";
 import { fileURLToPath } from "url";
 import { validateAgainstSchema } from "../runtime/json-schema-mini.mjs";
-import { isCanonicalOrganizationRepositorySlotPath, isNestedOrganizationRepositoryDbSlotPath, isOrganizationRepositoryDbSlot, organizationSlotRepositoryMountIssue, organizationSlotRepositoryAliasIssues, organizationSlotRepositoryRemote, organizationSlotRepositoryBranch } from "../core/organization-slot-scope-lib.mjs";
+import { organizationRootFolderMatchesRepository } from "../core/organization-root-repository-lib.mjs";
+import { isCanonicalOrganizationRepositorySlot, isOrganizationRepositoryDbSlot, organizationGuestSlotDeclarationIssues, organizationSlotHasRepositoryDbPath, organizationSlotHomeOrganization, organizationSlotRepositoryMountIssue, organizationSlotRepositoryAliasIssues, organizationSlotRepositoryRemote, organizationSlotRepositoryBranch } from "../core/organization-slot-scope-lib.mjs";
 import {
   githubRepositoryCoordinateIdentity,
   githubRepositoryUrlIdentity,
@@ -152,17 +153,17 @@ function collectSemanticFailures({
 
   collectDuplicates(
     companyModules
-      .map((module) => module.slug)
+      .map((module) => slotIdentityKey(module, module.slug))
       .filter((slug) => typeof slug === "string"),
     (slug) => failures.push(`company.gen3.json/modules: duplicitní slug ${slug}`),
   );
   collectDuplicates(
     manifestSlots
       .map((slot) => {
-        if (typeof slot.slug === "string") return slot.slug;
+        if (typeof slot.slug === "string") return slotIdentityKey(slot, slot.slug);
         const fallbackSlug = legacySlotSlugFromPath(slot.path);
         return fallbackSlug !== null && /^[a-z0-9][a-z0-9-]*$/.test(fallbackSlug)
-          ? fallbackSlug
+          ? slotIdentityKey(slot, fallbackSlug)
           : null;
       })
       .filter((slug) => typeof slug === "string"),
@@ -170,8 +171,11 @@ function collectSemanticFailures({
   );
 
   for (const item of [...companyModules, ...manifestSlots]) {
-    if (!isCanonicalOrganizationRepositorySlotPath(item.path)) failures.push(`Invalid module path: ${item.path}`);
-    if (isNestedOrganizationRepositoryDbSlotPath(item.path)) {
+    for (const issue of organizationGuestSlotDeclarationIssues(item, { githubOrg: company.github_org })) {
+      failures.push(`${item.path}: ${issue.code} ${issue.detail}`);
+    }
+    if (!isCanonicalOrganizationRepositorySlot(item)) failures.push(`Invalid module path: ${item.path}`);
+    if (organizationSlotHasRepositoryDbPath(item)) {
       const mountIssue = organizationSlotRepositoryMountIssue(item);
       if (mountIssue) failures.push(`${item.path}: ${mountIssue}`);
       for (const issue of organizationSlotRepositoryAliasIssues(item)) failures.push(`${item.path}: ${issue.detail ?? issue}`);
@@ -587,14 +591,15 @@ function validateOrganizationRootRepositoryContract({
         "company.gen3.json/company: důvěryhodné pozorování checkoutu neobsahuje kanonický fyzický checkout root",
       );
     } else if (
-      !sameCheckoutBasename(
-        checkoutBasename,
-        declaredRootRepositoryBasename,
-        repositoryObservation.checkoutPlatform,
-      )
+      // The folder may still carry the other generation suffix of the same
+      // login (`X_GEN3` for an `X_GEN4` root) until it is renamed (LZD-0041,
+      // decision N2); any other name is still refused.
+      !organizationRootFolderMatchesRepository(checkoutBasename, declaredRootRepositoryBasename, {
+        sameName: (left, right) => sameCheckoutBasename(left, right, repositoryObservation.checkoutPlatform),
+      })
     ) {
       failures.push(
-        "company.gen3.json/company: basename fyzického checkout rootu musí odpovídat repository komponentě root_repository",
+        "company.gen3.json/company: basename fyzického checkout rootu musí odpovídat repository komponentě root_repository (nebo stejnému loginu s druhou příponou _GEN3/_GEN4)",
       );
     }
   }
@@ -996,6 +1001,15 @@ function collectDuplicates(values, onDuplicate) {
 
 function portablePathIdentity(value) {
   return typeof value === "string" ? value.toLowerCase() : null;
+}
+
+// Hostující slot (DEV-6694) má identitu <home_organization>/<slug>, takže se
+// se stejným slugem vlastního slotu hostitele nesráží.
+function slotIdentityKey(item, slug) {
+  if (typeof slug !== "string") return null;
+  if (item === null || typeof item !== "object" || !Object.hasOwn(item, "home_organization")) return slug;
+  const home = organizationSlotHomeOrganization(item) ?? String(item.home_organization);
+  return `${home.toLowerCase()}/${slug}`;
 }
 
 function legacySlotSlugFromPath(value) {

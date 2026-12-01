@@ -3,7 +3,7 @@
 Interní CLI je tenká fasáda nad kanonickým Lazurio Core a platformními
 adaptéry. Nevytváří další identity, IAM, vlastní search engine ani druhý
 lifecycle engine. `context` bezpečně promítá
-Principála/Mašinu/Personalspace a na explicitní selektor jednu lokálně objevenou
+uživatele/Mašinu/Personalspace a na explicitní selektor jednu lokálně objevenou
 Organizaci, `doctor` znovu používá existující Doctor core a `search` přidává
 první explicitně omezený Organization pilot.
 
@@ -32,8 +32,8 @@ dogfoodovat tutéž fasádu. Source Root nemigruje a jiná cesta se tiše
 neadoptuje ani nepřesouvá. Společné Core
 postupně ověří platformu, exact Bun runtime z
 `package.json#packageManager`, podporovaný Node.js rozsah z
-`package.json#engines.node`, ověřenou identitu příkazů Bun, Git, GitHub CLI a
-Node.js a Codex CLI v `PATH`, přihlášení ke github.com
+`toolchain.json` (`tools.node.minimum`), ověřenou identitu příkazů Bun,
+Git, GitHub CLI a Node.js a Codex CLI v `PATH`, přihlášení ke github.com
 a tvar Rootu; chyba jednoho probe nezastaví nezávislé kontroly a výstup nikdy
 neobsahuje stdout ani stderr externího nástroje. JSON zůstává locale-neutral,
 český a anglický terminálový report jsou jen dva rendery stejného výsledku.
@@ -79,7 +79,7 @@ s oficiálním stabilním release zdrojem; Claude Code se kontroluje pouze tehdy
 je-li na dané mašině nainstalovaný a dostupný v `PATH`. Chybějící Claude je
 neutrální, zatímco nedostupný příkaz `codex` je warning: Doctor nemůže poznat,
 zda Codex chybí úplně, nebo leží mimo `PATH`, a navede Agenta k ověření se
-souhlasem Principála. Kontrola je pouze advisory: novější
+souhlasem uživatele. Kontrola je pouze advisory: novější
 verze je `warn` s `next_action: ask_principal_before_update`; Lazurio nikdy
 nespustí updater, package manager ani instalační příkaz. Nedostupná síť vrátí
 výslovné `currency_unknown` místo zeleného odhadu. Volitelný přepínač drží
@@ -95,8 +95,8 @@ consent a writer kroky přijdou jako samostatné řezy nad stejným kontraktem;
 
 ## Read-only aktivace Organization
 
-První activation řez je owner-only provider gate a pouze pozoruje živý GitHub
-stav:
+První activation řez je provider gate jen pro Vlastníka Organizace a pouze
+pozoruje živý GitHub stav:
 
 ```sh
 lazurio organization activate --check --github-id <immutable-id>
@@ -123,12 +123,13 @@ zůstává v prvním DEV-6512 řezu fail-closed, dokud navazující
 reader/activation gate nepřesune všechny consumery na tentýž normalizovaný
 výsledek; activation si vlastní parser nevymýšlí.
 
-Builder tento owner gate na pracovní mašině neopakuje. GitHub installations i
-private-root endpoint mohou owner nebo repo access hranici skrýt jako HTTP 403
-nebo 404; CLI proto u pozorovaného non-ownera dál neprobuje root ani App a
-vrátí stabilní `github_organization_owner_required`. To nevypovídá o tom, zda
-je App nainstalovaná nebo zda Builder root čte. Lokální Builder onboarding
-pokračuje níže přes jeho vlastní repo read access.
+Přispěvatel modulu tento gate Vlastníka Organizace na pracovní mašině
+neopakuje. GitHub installations i private-root endpoint mohou hranici role
+Vlastník Organizace nebo repo access skrýt jako HTTP 403 nebo 404; CLI proto
+u účtu, který podle pozorování Vlastníkem Organizace není, dál neprobuje root
+ani App a vrátí stabilní `github_organization_owner_required`. To nevypovídá
+o tom, zda je App nainstalovaná nebo zda Přispěvatel modulu root čte. Jeho
+lokální onboarding pokračuje níže přes jeho vlastní repo read access.
 
 Exit code `0` znamená `active`, `1` znamená bezpečný další krok a `2`
 technickou chybu. Veřejný tvar drží
@@ -163,7 +164,7 @@ výjimku.
 CLI používá deklarovaný SSH remote a před klonem na něm provede exact
 `git ls-remote`. Selhání vrátí `materialization_source_unavailable` a nic
 nevytvoří; Agent má ověřit repo access a SSH klíč pro tentýž účet, ne opakovat
-owner activation ani několikrát spouštět `gh auth login`. Vytvoření nebo
+aktivaci Vlastníka Organizace ani několikrát spouštět `gh auth login`. Vytvoření nebo
 nahrání klíče zůstává explicitně schvalovanou změnou přístupu.
 
 Report používá stejné veřejné stavy `current`, `updated`, `blocked` jako
@@ -172,23 +173,31 @@ celkový výsledek zůstane `blocked` s přesným GitHub access reasonem. Dirty,
 foreign, diverged nebo symlink target se nepřebírá. Úplný bezpečný postup drží
 [Organization install manuál](../manual/organization-install.md).
 
-Restricted (Admin-only) sloty se poznají výhradně z deklarace
+Restricted sloty (jen pro Admina Organizace) se poznají výhradně z deklarace
 `default_access: restricted`/`private`, ne z názvu nebo cesty:
 
 ```sh
-lazurio organization install <github-login>                # Admin: restricted sloty zahrnuté
-lazurio organization install <github-login> --role steward # Steward: restricted mimo scope
-lazurio organization install <github-login> --role builder # Builder: totéž + Builder gate
+lazurio organization install <github-login>                           # Admin Organizace: restricted sloty zahrnuté
+lazurio organization install <github-login> --role module-maintainer  # Správce modulu: restricted mimo scope
+lazurio organization install <github-login> --role module-contributor # Přispěvatel modulu: totéž + Builder gate
 ```
 
-Instalace bez `--role` je explicitní Admin opt-in (`scope.restricted_slots:
-"include"`) a materializuje i absentní restricted slot. `--role steward` a
-`--role builder` (`"exclude"`) materializují jen běžné sloty a jejich
-descendants včetně podporovaných aktivních `repository_db_mount` na
-`mission-control/db` nebo `workspace/<module>/db`; deprecated
-`modules/<module>/db` se nematerializuje. Restricted slot a vše pod ním vrátí jako `current`/`excluded_by_role_scope`
-bez jediného `git clone`, `fetch`, `ls-remote` nebo `gh api`. Role gate před klonem read-only
-ověří membership a WRITE na běžných repozitářích dané role. Běžný
+Instalace bez `--role` je explicitní opt-in Admina Organizace
+(`scope.restricted_slots: "include"`) a materializuje i absentní restricted
+slot. `--role module-maintainer` a `--role module-contributor` (`"exclude"`)
+materializují jen běžné sloty a jejich descendants včetně podporovaných
+aktivních `repository_db_mount` na `mission-control/db` nebo
+`workspace/<module>/db`; deprecated `modules/<module>/db` se nematerializuje.
+Restricted slot a vše pod ním vrátí jako `current`/`excluded_by_role_scope`
+bez jediného `git clone`, `fetch`, `ls-remote` nebo `gh api`. Role gate před
+klonem read-only ověří WRITE na běžných repozitářích instalačního scope dané
+volby. Je to instalační WRITE gate, ne důkaz role modulu: Správce modulu
+potřebuje tam, kde repozitář umí branch rules, `maintain`, a Přispěvatel
+modulu existuje jen tam, kde je umí (rozhodnutí 0232);
+`access.status: "ready"` proto roli nedokazuje. Staré hodnoty `--role steward`
+a `--role builder` CLI přijímá jen jako zastaralé aliasy s varováním na
+stderr; report (`access.role`, `scope.role`) a `required_roles` manifestu dál
+nesou nasazené hodnoty `steward` a `builder` (rozhodnutí 0234). Běžný
 `lazurio update` (`restricted_slot_policy: "defer"`) absentní restricted slot
 nikdy automaticky neklonuje (`restricted_not_materialized`), namountovaný dál
 aktualizuje; Doctor tento záměrný stav hlásí jen advisory. Neznámý nebo
@@ -217,7 +226,7 @@ sanitizaci a fallback draft drží [GitHub Issues manuál](../manual/github-issu
 
 ## Kontrola Organization manifestu a nastavení
 
-Read-only kontrola jednoho Organization rootu pro lidi, agenty i CI
+Read-only kontrola jednoho Organization rootu pro uživatele, agenty i CI
 repozitáře Organizace (decision 0194):
 
 ```sh
@@ -292,7 +301,7 @@ minimální module-relative projekci Apps a materializovaných listenerů. Tenk�
 legacy adaptery smějí konzumovat pouze tento výstup package-managed CLI;
 manifest, port lease ani názvy runtime proměnných samy neparsují. U
 neaplikovaného nebo blokovaného kontraktu je `runtime: null`, takže jej nelze
-omylem spustit jako platný stav. Sekce `standard` nese kontroly `MS-01`–`MS-13`
+omylem spustit jako platný stav. Sekce `standard` nese kontroly `MS-01`–`MS-14`
 Lazurio Module Standardu; `current` znamená platný kontrakt a všechny kontroly
 `pass`, nekonformní, ale spustitelný Modul končí `action_required` s
 vyplněným `runtime` (`reason: module_standard_nonconformant`).
@@ -310,7 +319,7 @@ lazurio module create ExampleOrganization/portal --stack vite-react --teams web
 Spouští se z task worktree root repa Organizace. Scaffold zapíše Modul podle
 stacku (`vite-react`, `astro`, `astro-starlight`, `bun-service`, `python-uv`,
 `none`), přidá slot do `modules.manifest.json`, nainstaluje závislosti, udělá
-první commit a změří výsledek kontrolami `MS-01`–`MS-13`. Generátor je čistá
+první commit a změří výsledek kontrolami `MS-01`–`MS-14`. Generátor je čistá
 funkce `planModuleScaffold` (`module-scaffold-lib.mjs`) sdílená s Dashboardem;
 report `lazurio.module_create.report.v1` a exit kódy popisuje
 [manuál nového Modulu](../manual/module-create.md).
@@ -585,7 +594,7 @@ bun run lazurio -- search "záměr produktu" --mode hybrid
 
 Strojové výsledky mají schema marker `lazurio.search.results.v1`, diagnostika
 `lazurio.search.status.v1` a QMD adapter `lazurio.qmd.adapter.v1`. Každý hit
-obsahuje relativní cestu a provenance: Organization, Principála, Team, scope,
+obsahuje relativní cestu a provenance: Organization, uživatele, Team, scope,
 source, repository a stav provider access. Absolutní lokální cesty se ve
 výstupu nepublikují.
 
@@ -606,7 +615,7 @@ falešný freshness fingerprint.
 
 Verzovaný registr [search-scopes.v1.json](search-scopes.v1.json) deklaruje
 pilot `lazurio` pro Organization `HumanAndMachine-ai`, Team `lazurio` a
-Principála `immakermatty`. Jediné zdroje jsou:
+uživatele `immakermatty`. Jediné zdroje jsou:
 
 - repo `workspace/website-lazurio`;
 - repo `workspace/design-system-lazurio`;
@@ -638,7 +647,7 @@ nikoli obecný effective workspace nebo provider oprávnění.
 
 ## QMD adapter
 
-QMD drží pro každou dvojici Organization/Principál samostatný pojmenovaný
+QMD drží pro každou dvojici Organization/uživatel samostatný pojmenovaný
 config, SQLite index a Lazurio freshness state pod gitignored
 `.cache/lazurio/qmd/`. Adapter nastavuje vlastní `QMD_CONFIG_DIR` a
 `XDG_CACHE_HOME`; globální uživatelský QMD index nečte ani nemění.
@@ -673,7 +682,7 @@ QMD vyžaduje Node.js 22 nebo novější. Lazurio adapter globální instalaci s
 nemění; pouze ji diagnostikuje a exact režim nechává dostupný. Každý QMD child
 process explicitně nastavuje izolované `QMD_CONFIG_DIR` a `XDG_CACHE_HOME` a
 odstraňuje zděděný `INDEX_PATH`, který by jinak přesměroval SQLite databázi
-mimo deklarovanou Organization/Principál boundary.
+mimo deklarovanou Organization/uživatel boundary.
 
 Launchpad pole „Hledat aplikaci“ zůstává filtrem karet. Search UI ani obecný
 cross-Organization search nejsou součástí tohoto slice.

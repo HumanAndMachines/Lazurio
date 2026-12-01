@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { delimiter, join, relative } from "node:path";
 
+import { BunRuntimeRefused } from "../../lazurio/runtime/bun-runtime-lib.mjs";
 import {
   frozenBunInstallCommand,
   inspectRequiredDependencies,
@@ -14,6 +15,9 @@ import { supportsFileSymlinks } from "../../scripts/test-platform-capabilities.m
 
 const cleanup = [];
 const fileSymlinkTest = (await supportsFileSymlinks()) ? test : test.skip;
+// The pinned-Bun cases spawn with a minimal environment; Windows keeps its
+// `Path` key and separator, covered in bun-runtime-lib.test.mjs.
+const posixTest = test.skipIf(process.platform === "win32");
 
 function fixtureDependencyInstallScript(extra = "") {
   return [
@@ -262,18 +266,27 @@ test("package and boundary paths must be explicit absolute paths", async () => {
   expect(result).toMatchObject({ ok: false, reason: "package_root_invalid" });
 });
 
-test("frozen Bun command never authorizes lockfile mutation and avoids Windows hardlinks", () => {
+test("frozen Bun command never authorizes lockfile mutation and uses the isolated linker on Windows", () => {
   expect(frozenBunInstallCommand("/runtime/bun", { platform: "linux" })).toEqual([
     "/runtime/bun",
     "install",
     "--frozen-lockfile",
   ]);
+  expect(frozenBunInstallCommand("/runtime/bun", { platform: "darwin" })).toEqual([
+    "/runtime/bun",
+    "install",
+    "--frozen-lockfile",
+  ]);
+  // Hoisted `file:` materialization fails with EPERM for a non-elevated Windows
+  // account regardless of `--backend`; the isolated linker hardlinks the exact
+  // target without any privilege and keeps the lockfile byte-identical.
   expect(frozenBunInstallCommand("C:\\runtime\\bun.exe", { platform: "win32" })).toEqual([
     "C:\\runtime\\bun.exe",
     "install",
     "--frozen-lockfile",
-    "--backend=copyfile",
+    "--linker=isolated",
   ]);
+  expect(frozenBunInstallCommand("C:\\runtime\\bun.exe", { platform: "win32" })).not.toContain("--backend=copyfile");
 });
 
 test("Bun install refuses a packageManager that disagrees with the selected lockfile", async () => {
@@ -722,6 +735,144 @@ test("an exact declared Organization-local file dependency accepts a direct dire
     boundaryRoot: fixture.checkoutRoot,
     organizationDependencyRoot: fixture.organizationRoot,
   })).toMatchObject({ ok: true, missing_required_dependencies: [] });
+});
+
+async function isolatedHardlinkStoreFixture() {
+  const fixture = await organizationFileDependencyFixture();
+  const storeRoot = join(
+    fixture.packageRoot,
+    "node_modules",
+    ".bun",
+    "@rozjedeme-contracts+v1@file+..+..+..+..+launchpad+contracts+v1",
+    "node_modules",
+    "@rozjedeme-contracts",
+    "v1",
+  );
+  await mkdir(join(fixture.targetRoot, "schemas"), { recursive: true });
+  await writeFile(join(fixture.targetRoot, "schemas", "value.ts"), "export const local = true;\n");
+  await mkdir(join(storeRoot, "schemas"), { recursive: true });
+  for (const relativePath of ["package.json", "index.ts", join("schemas", "value.ts")]) {
+    await link(join(fixture.targetRoot, relativePath), join(storeRoot, relativePath));
+  }
+  await mkdir(join(fixture.packageRoot, "node_modules", "@workspace-contracts"), { recursive: true });
+  await symlink(storeRoot, fixture.installedRoot, process.platform === "win32" ? "junction" : "dir");
+  return { ...fixture, storeRoot };
+}
+
+test("an exact declared Organization-local file dependency accepts Bun's isolated hardlink store", async () => {
+  const fixture = await isolatedHardlinkStoreFixture();
+
+  expect(await inspectRequiredDependencies({
+    cwd: fixture.packageRoot,
+    boundaryRoot: fixture.checkoutRoot,
+    organizationDependencyRoot: fixture.organizationRoot,
+  })).toMatchObject({ ok: true, required_dependency_count: 1, missing_required_dependencies: [] });
+});
+
+test("an isolated store copy that is not the exact target object is rejected", async () => {
+  const fixture = await isolatedHardlinkStoreFixture();
+  await rm(join(fixture.storeRoot, "index.ts"));
+  await writeFile(join(fixture.storeRoot, "index.ts"), await readFile(join(fixture.targetRoot, "index.ts")));
+
+  const state = await inspectRequiredDependencies({
+    cwd: fixture.packageRoot,
+    boundaryRoot: fixture.checkoutRoot,
+    organizationDependencyRoot: fixture.organizationRoot,
+  });
+
+  expect(state).toMatchObject({ ok: false, reason: "dependency_tree_boundary_invalid" });
+  expect(state.detail).toContain("není totožný objekt");
+});
+
+test("an isolated store with a file outside the declared target or an incomplete tree is rejected", async () => {
+  const extra = await isolatedHardlinkStoreFixture();
+  await writeFile(join(extra.storeRoot, "extra.ts"), "export const extra = true;\n");
+  expect(await inspectRequiredDependencies({
+    cwd: extra.packageRoot,
+    boundaryRoot: extra.checkoutRoot,
+    organizationDependencyRoot: extra.organizationRoot,
+  })).toMatchObject({ ok: false, reason: "dependency_tree_boundary_invalid" });
+
+  const incomplete = await isolatedHardlinkStoreFixture();
+  await rm(join(incomplete.storeRoot, "schemas", "value.ts"));
+  const state = await inspectRequiredDependencies({
+    cwd: incomplete.packageRoot,
+    boundaryRoot: incomplete.checkoutRoot,
+    organizationDependencyRoot: incomplete.organizationRoot,
+  });
+  expect(state).toMatchObject({ ok: false, reason: "dependency_tree_boundary_invalid" });
+  expect(state.detail).toContain("neobsahuje celý deklarovaný cíl");
+});
+
+test("an isolated store file swap during readiness is rejected", async () => {
+  const fixture = await isolatedHardlinkStoreFixture();
+
+  const state = await inspectRequiredDependencies({
+    cwd: fixture.packageRoot,
+    boundaryRoot: fixture.checkoutRoot,
+    organizationDependencyRoot: fixture.organizationRoot,
+    async beforeLocalDependencyTreeRecheck() {
+      await rm(join(fixture.storeRoot, "index.ts"));
+      await writeFile(join(fixture.storeRoot, "index.ts"), "export const swapped = true;\n");
+    },
+  });
+
+  expect(state).toMatchObject({ ok: false, reason: "dependency_authority_changed" });
+});
+
+test("an isolated store is rejected when the declared target file is swapped before the final authority recheck", async () => {
+  const fixture = await isolatedHardlinkStoreFixture();
+
+  const state = await inspectRequiredDependencies({
+    cwd: fixture.packageRoot,
+    boundaryRoot: fixture.checkoutRoot,
+    organizationDependencyRoot: fixture.organizationRoot,
+    async beforeLocalDependencyAuthorityRecheck() {
+      // Atomic replacement: same path, new regular file (new inode). The store
+      // still hardlinks the old object, so the accepted tree is stale.
+      await rm(join(fixture.targetRoot, "index.ts"));
+      await writeFile(join(fixture.targetRoot, "index.ts"), "export const replaced = true;\n");
+    },
+  });
+
+  expect(state).toMatchObject({ ok: false, reason: "dependency_authority_changed" });
+  expect(await readFile(join(fixture.storeRoot, "index.ts"), "utf8")).toBe("export const fixture = true;\n");
+});
+
+// On macOS Bun's isolated linker clones store files (clonefile) instead of
+// hardlinking them, so the store is rightly not the target's file objects
+// there; Lazurio uses the isolated linker only on Windows.
+const isolatedHardlinkTest = process.platform === "darwin" ? test.skip : test;
+
+isolatedHardlinkTest("a real Bun isolated frozen install satisfies the shared Organization-local file dependency postcondition", async () => {
+  const fixture = await organizationFileDependencyFixture();
+  await rm(join(fixture.packageRoot, "bun.lock"), { force: true });
+  const lockfileInstall = Bun.spawnSync(
+    [process.execPath, "install", "--lockfile-only", "--ignore-scripts"],
+    { cwd: fixture.packageRoot, stdin: "ignore", stdout: "pipe", stderr: "pipe", windowsHide: true },
+  );
+  expect(lockfileInstall.exitCode).toBe(0);
+  const lockfileBefore = await readFile(join(fixture.packageRoot, "bun.lock"));
+  await rm(join(fixture.packageRoot, "node_modules"), { recursive: true, force: true });
+
+  // Same argv Lazurio uses on Windows, exercised on every CI platform so the
+  // isolated hardlink store acceptance is proven without a Windows machine.
+  const result = await runFrozenBunInstall({
+    cwd: fixture.packageRoot,
+    boundaryRoot: fixture.checkoutRoot,
+    organizationDependencyRoot: fixture.organizationRoot,
+    command: frozenBunInstallCommand(process.execPath, { platform: "win32" }),
+  });
+
+  expect(result).toMatchObject({
+    ok: true,
+    exit_code: 0,
+    mode: "ensure",
+    runtime_tree_usable: true,
+    missing_required_dependencies: [],
+  });
+  expect(await readFile(join(fixture.packageRoot, "bun.lock"))).toEqual(lockfileBefore);
+  expect(existsSync(join(fixture.packageRoot, "node_modules", ".bun"))).toBe(true);
 });
 
 test("a file dependency copied inside its owning checkout remains usable", async () => {
@@ -1219,6 +1370,79 @@ test("incomplete clean install without a previous tree removes the partial resul
     runtime_tree_usable: false,
   });
   expect(existsSync(join(packageRoot, "node_modules"))).toBe(false);
+});
+
+// Decision 0171, addendum of 2026-10-24: without an explicit command (the
+// post-update refresh of `lazurio update`), the package's own pinned Bun
+// installs it, read from the same package.json bytes that authorize the
+// install; a package that pins none keeps the Bun Lazurio runs on.
+posixTest("without an explicit command the Bun the package pins installs it, its directory first on PATH, and a refusal changes nothing", async () => {
+  const root = await packageFixture({ packageManager: "bun@1.4.99" });
+  const packageRoot = join(root, "app");
+  const pinned = { executable: join(root, "runtime", "bun"), binDir: join(root, "runtime"), source: "cache" };
+  const asked = [];
+  const spawned = [];
+  const result = await runFrozenBunInstall({
+    cwd: packageRoot,
+    boundaryRoot: root,
+    env: { PATH: ["/usr/bin", "/bin"].join(delimiter), KEEP: "kept" },
+    resolveBun: async (input) => {
+      asked.push(input);
+      return pinned;
+    },
+    spawnProcess(command, options) {
+      spawned.push({ command, env: options.env });
+      return Bun.spawn([process.execPath, "-e", fixtureDependencyInstallScript()], options);
+    },
+  });
+  expect(result).toMatchObject({ ok: true, mode: "ensure" });
+  expect(asked).toEqual([{ packageManager: "bun@1.4.99", owner: await realpath(packageRoot) }]);
+  expect(spawned).toEqual([{
+    command: frozenBunInstallCommand(pinned.executable),
+    env: { PATH: [pinned.binDir, "/usr/bin", "/bin"].join(delimiter), KEEP: "kept" },
+  }]);
+
+  // A pinned Bun that cannot be had: a typed result named by the package, and
+  // even a clean repair keeps the tree it would have replaced.
+  const refused = await runFrozenBunInstall({
+    cwd: packageRoot,
+    boundaryRoot: root,
+    mode: "clean",
+    resolveBun: async ({ owner }) => {
+      throw new BunRuntimeRefused("runtime-unavailable", { path: join(owner, "package.json"), version: "1.4.99" });
+    },
+    spawnProcess() {
+      throw new Error("A refused runtime must not spawn anything");
+    },
+  });
+  expect(refused).toMatchObject({
+    ok: false,
+    reason: "runtime-unavailable",
+    mode: "clean",
+    removed_node_modules: false,
+  });
+  expect(refused.detail).toContain("package.json");
+  expect(refused.detail).toContain("1.4.99");
+  expect(existsSync(join(packageRoot, "node_modules", "fixture", "package.json"))).toBe(true);
+});
+
+posixTest("a package that pins no exact Bun is installed by the Bun Lazurio runs on, with its environment exactly as given", async () => {
+  for (const packageManager of [undefined, "bun@1.4"]) {
+    const root = await packageFixture({ packageManager });
+    const spawned = [];
+    const env = { PATH: ["/usr/bin", "/bin"].join(delimiter), KEEP: "kept" };
+    const result = await runFrozenBunInstall({
+      cwd: join(root, "app"),
+      boundaryRoot: root,
+      env,
+      spawnProcess(command, options) {
+        spawned.push({ command, env: options.env });
+        return Bun.spawn([process.execPath, "-e", fixtureDependencyInstallScript()], options);
+      },
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(spawned).toEqual([{ command: frozenBunInstallCommand(process.execPath), env }]);
+  }
 });
 
 async function packageFixture({

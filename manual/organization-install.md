@@ -12,18 +12,18 @@ vložením nahraď `<github-organization>` přesným GitHub loginem Organizace.
 tohoto runbooku; krátký prompt jej nenahrazuje ani nerozšiřuje.
 
 <!-- lazurio-guide:organization-install-short:start -->
-> Připrav tuto Mašinu jako Lazurio Builder pro GitHub Organization
+> Připrav tuto Mašinu pro práci Přispěvatele modulu v GitHub Organization
 > `<github-organization>`. Nejdřív pouze čtením ověř platformu, aktuální účet,
-> Git stav a živá oprávnění. Organization owner musí ještě před instalací této
+> Git stav a živá oprávnění. Vlastník Organizace musí ještě před instalací této
 > Mašiny nainstalovat GitHub App **Lazurio for GitHub** pro **All repositories**
-> a dokončit jednorázovou aktivaci; jako Builder jeho `admin:org` kontrolu
-> neopakuj ani z její nedostupnosti neodvozuj stav App.
-> Před první Builder instalací musí Organization owner také nastavit
+> a dokončit jednorázovou aktivaci; jako Přispěvatel modulu jeho `admin:org`
+> kontrolu neopakuj ani z její nedostupnosti neodvozuj stav App.
+> Před první instalací Přispěvatele modulu musí Vlastník Organizace také nastavit
 > base repository permission `none`, ověřit Team `builders` a jeho aktivní členy,
 > udělit tomuto Teamu `WRITE` na canonical root a každý aktivní non-restricted
-> repo a neudělit Builderům přístup k `infra` ani jinému restricted repu.
-> Pokud live read-back tento stav nedokáže, instalaci nezačínej a vrať ownerovi
-> přesný chybějící member, Team nebo repository grant.
+> repo a neudělit Přispěvatelům modulů přístup k `infra` ani jinému restricted
+> repu. Pokud live read-back tento stav nedokáže, instalaci nezačínej a vrať
+> Vlastníkovi Organizace přesný chybějící member, Team nebo repository grant.
 >
 > Máš mé výslovné svolení nainstalovat chybějící Git, GitHub CLI, Node.js LTS,
 > Codex CLI a přesně verzovaný Bun z jejich oficiálních zdrojů, použít k tomu
@@ -72,7 +72,7 @@ tohoto runbooku; krátký prompt jej nenahrazuje ani nerozšiřuje.
 >
 > Spusť konvergentně `lazurio install --json`,
 > `lazurio doctor --tool-updates --json`,
-> `lazurio organization install <github-organization> --role builder --json`
+> `lazurio organization install <github-organization> --role module-contributor --json`
 > a finální
 > `lazurio doctor`; všechny bezpečně opravitelné required nálezy v tomto
 > mandátu vyřeš a kontroly opakuj. Přístupy, secrets ani cizí Organizace
@@ -81,8 +81,9 @@ tohoto runbooku; krátký prompt jej nenahrazuje ani nerozšiřuje.
 > nepřeskakuj: ukaž mi přesný rozpor a vyžádej moje rozhodnutí o navrhované
 > změně. Nakonec spusť Launchpad stejnou podporovanou cestou, ověř health
 > aktivních aplikací a předej matici `runtime ready` / `editing ready` /
-> `publishing ready`. `READ` nikdy nevydávej za Builder-ready `WRITE`; access
-> blocker pojmenuj přesným účtem, Teamem a repozitářem pro Organization ownera.
+> `publishing ready`. `READ` nikdy nevydávej za `WRITE`, které Přispěvatel
+> modulu potřebuje; access blocker pojmenuj přesným účtem, Teamem
+> a repozitářem pro Vlastníka Organizace.
 <!-- lazurio-guide:organization-install-short:end -->
 
 ### Volitelný mandát pro upgrade; zápis Issues
@@ -97,7 +98,7 @@ Lazuria. Zápis obecné reprodukované vady jako GitHub Issue zvláštní souhla
 nepotřebuje: je to trvalý mandát Agenta (decision 0163) a dodatek níže jen
 jmenuje cílové repo.
 
-Do promptu přidej pouze ty odstavce, jejichž dopad Operátor skutečně schvaluje:
+Do promptu přidej pouze ty odstavce, jejichž dopad uživatel skutečně schvaluje:
 
 > Aktualizuj existující Git, GitHub CLI a Codex CLI
 > na aktuální oficiální stable a Node.js na aktuální podporované LTS. Bun
@@ -115,7 +116,8 @@ Do promptu přidej pouze ty odstavce, jejichž dopad Operátor skutečně schval
 > kontrole otevřených i zavřených duplicit a sanitizaci vytvořit nebo doplnit
 > GitHub Issue v `<installation-issue-repository>` a uvést jeho URL v handoffu.
 > Nezveřejňuj secrets, Personalspace, lokální username ani
-> Organization-specific data. Issue nezavírej, nepřiřazuj ani neprioritizuj.
+> Organization-specific data. Issue nezavírej ani neprioritizuj a nepřiřazuj,
+> kromě eskalace chybějícího práva podle `manual/github-issues.md`.
 
 `<installation-issue-repository>` musí být exact owning repo, ne obecný název.
 Pro installer, CLI, Doctor, Launchpad a sdílený manuál je dnes
@@ -130,10 +132,10 @@ membership/Teamů ani instalaci GitHub App mimo výslovně určenou Organizaci.
 
 Prvním konstitutivním krokem je instalace oficiální GitHub App
 **Lazurio for GitHub** do cílové GitHub Organization. Pro běžný onboarding
-Organization owner v GitHub installeru zvolí **All repositories**. Tím vznikne
+Vlastník Organizace v GitHub installeru zvolí **All repositories**. Tím vznikne
 provider-side vazba Organizace na Lazurio a budoucí repozitáře se nestanou
-skrytým partial-access stavem. Dokud App chybí, ownerova read-only kontrola
-vrací `github_app_installation_required` a vzdálená aktivace nesmí pokračovat.
+skrytým partial-access stavem. Dokud App chybí, read-only kontrola Vlastníka
+Organizace vrací `github_app_installation_required` a vzdálená aktivace nesmí pokračovat.
 
 `All repositories` je kanonický onboarding standard, ne druhý Lazurio ACL.
 GitHub dál zůstává jedinou autoritou přístupů. Vědomě omezená instalace
@@ -142,22 +144,22 @@ canonical Organization root a všechny repozitáře, které má Lazurio skutečn
 obsluhovat, a její partial access se nikdy nesmí vydávat za plný Organization
 scope.
 
-### Design System: Read pro každého člena Organizace
+### Design System: Read pro každého Člena Organizace
 
-Každý aktivní člen Organizace, včetně účtů Automatizovaných Environmentů,
+Každý aktivní Člen Organizace, včetně účtů jejích Prostředí Henry,
 má mít alespoň GitHub **Read** ke všem organizačním i produktovým Design
 Systemům, které Organizace vlastní. Pravidlo musí být také v jejím vlastním
 `AGENTS.md`; při forku nebo synchronizaci zachovej příslušný blok z
 `OrganizationTemplate_GEN3`. Organization-scoped práce se tak neopírá jen
 o pravidla nadřazeného Lazurio rootu.
 
-Při vytvoření či vyčlenění Design System repa, přijetí člena a instalaci
+Při vytvoření či vyčlenění Design System repa, přijetí Člena Organizace a instalaci
 Environmentu porovnej aktivní GitHub členy včetně automatizovaných účtů se
-skutečným repo přístupem. Existující vyšší práva nesnižuj. Admin se schváleným
-mandátem doplní Read přes existující Teamy nebo scoped repo grant pro účty,
+skutečným repo přístupem. Existující vyšší práva nesnižuj. Admin Organizace se
+schváleným mandátem doplní Read přes existující Teamy nebo scoped repo grant pro účty,
 které Team nepokrývá, a znovu ověří efektivní oprávnění. Bez tohoto readbacku
 není onboarding nebo migrace dokončená; handoff jmenuje chybějící účet, repo
-a odpovědného Admina. Samotný úspěch installeru tento procesní gate nedokazuje.
+a odpovědného Admina Organizace. Samotný úspěch installeru tento procesní gate nedokazuje.
 
 Read není Write, veřejná viditelnost ani přístup jiné Organizace. Nevytvářej
 druhý ACL nebo automatický grant bez mandátu. Dosud nevytvořený `planned_slot`
@@ -165,21 +167,23 @@ neopravňuje k založení repa; kontrola jeho přístupu nastane při aktivaci.
 
 ### Access baseline před první Builder Mašinou
 
-Instalace App sama ještě nedokazuje, že nový Builder smí pracovat ve správných
-repech a současně nevidí restricted scope. Organization owner před první
-Builder instalací dokončí a read-only ověří jednu providerovou konfiguraci:
+Instalace App sama ještě nedokazuje, že nový Přispěvatel modulu smí pracovat
+ve správných repech a současně nevidí restricted scope. Vlastník Organizace
+před první instalací Přispěvatele modulu dokončí a read-only ověří jednu
+providerovou konfiguraci:
 
 1. Organization base repository permission / API
    `default_repository_permission` je `none`; samotné Organization membership
    neuděluje přístup k privátním repozitářům.
-2. Obecnou Builder roli vlastní GitHub Team `builders`. Zamýšlený Builder je
-   aktivní Organization member i aktivní člen Teamu, ne pending invitation.
+2. Roli Přispěvatel modulu dává na GitHubu Team `builders` (nasazený
+   identifikátor, rozhodnutí 0234). Zamýšlený Přispěvatel modulu je aktivní
+   Člen Organizace i aktivní člen Teamu, ne pending invitation.
 3. Team `builders` má user-facing **Write** (GitHub API `push`) na canonical
-   Organization rootu a každém aktivním non-restricted repu určeném Builderovi
-   verzovaným Organization manifestem.
-4. Team ani jednotliví Builders nemají Teamový nebo přímý grant na `infra` ani
-   jiný slot s `default_access: restricted` / `private`. Organization Adminův
-   přístup vycházející z admin role není Builder grant.
+   Organization rootu a každém aktivním non-restricted repu určeném
+   Přispěvateli modulu verzovaným Organization manifestem.
+4. Team ani jednotliví Přispěvatelé modulů nemají Teamový nebo přímý grant na
+   `infra` ani jiný slot s `default_access: restricted` / `private`. Přístup
+   Admina Organizace z jeho role na GitHubu není grant Přispěvatele modulu.
 
 GitHub nenabízí trvalý grant „všechna budoucí repo kromě `infra`“. Každý nový
 non-restricted repo proto dostane explicitní Team `builders` `WRITE` grant ve
@@ -187,37 +191,40 @@ stejném provisioning kroku, ve kterém se aktivuje v manifestu; restricted repo
 se nepřidá. Canonical read-back a přesné příkazy drží
 `manual/first-client-organization-rollout.md` §0a. Chybějící App scope, base
 permission jiné než `none`, neaktivní membership, READ místo WRITE nebo
-Builder grant na restricted repo blokují instalaci Mašiny. Lokální manifest ani
+grant Přispěvatele modulu na restricted repo blokují instalaci Mašiny. Lokální manifest ani
 Lazurio installer tento GitHub stav neopravují a nevytvářejí paralelní ACL.
 
 GitHub App sama nenahrazuje source Organizace. Použitelná Lazurio Organization
 má současně:
 
 1. instalovanou `Lazurio for GitHub` App s ověřeným repository scope;
-2. canonical root repo `<login>/<login>_GEN3` na `main` s validním Organization
-   manifestem a immutable Forge bindingem;
+2. canonical root repo `<login>/<login>_GEN4` nebo `<login>/<login>_GEN3` na
+   `main` s validním Organization manifestem a immutable Forge bindingem. Když
+   existují oba, kořen je ten, který se ve svých dokumentech deklaruje
+   (`root_repository.locator` a `organization.forge_binding.locator`), při
+   obou GEN4; přípona jména sama nerozhoduje (LZD-0041 G1);
 3. lokální mount vytvořený až konvergentním příkazem
    `lazurio organization install`.
 
-Po instalaci App ji **GitHub Organization owner** jednou ověří přes immutable
-GitHub Organization ID:
+Po instalaci App ji **Vlastník Organizace** na GitHubu jednou ověří přes
+immutable GitHub Organization ID:
 
 ```sh
 lazurio organization activate --check --github-id <immutable-id> --json
 ```
 
-Teprve ownerem pozorovaný výsledek `outcome: "active"`, odpovídající App
+Teprve Vlastníkem Organizace pozorovaný výsledek `outcome: "active"`, odpovídající App
 installation scope a validní root dokazují vzdálenou aktivaci. GitHub settings
 stránka nebo textový název Organizace samy nejsou důkaz.
 
-Tato aktivace je provider-side owner gate, ne krok na každé pracovní mašině.
-Builder ji neopakuje a nepotřebuje `admin:org`: installations endpoint je pro
+Tato aktivace je provider-side gate Vlastníka Organizace, ne krok na každé
+pracovní mašině. Přispěvatel modulu ji neopakuje a nepotřebuje `admin:org`: installations endpoint je pro
 něj záměrně nepozorovatelný a GitHub může hranici vrátit jako HTTP 403 i skryté
-404. Taková odpověď nedokazuje chybějící App ani rozbitý transport. Builder
-materializuje už aktivní Organizaci přes
-`lazurio organization install <github-login> --role builder`. Před klonem
-tím prokáže, že přihlášený účet má efektivní WRITE nebo vyšší oprávnění ke
-každému Builder repozitáři instalačního scope.
+404. Taková odpověď nedokazuje chybějící App ani rozbitý transport.
+Přispěvatel modulu materializuje už aktivní Organizaci přes
+`lazurio organization install <github-login> --role module-contributor`. Před
+klonem tím prokáže, že přihlášený účet má efektivní WRITE nebo vyšší oprávnění
+ke každému repozitáři instalačního scope své role.
 
 ## Předpoklady
 
@@ -225,39 +232,49 @@ každému Builder repozitáři instalačního scope.
 - Git, přesně pinovaný Bun, podporovaný Node.js a GitHub CLI jsou dostupné
   v `PATH` nového čistého procesu;
 - `gh auth status --hostname github.com` potvrzuje správný účet;
-- Organization owner už dokončil jednorázovou aktivaci `Lazurio for GitHub`;
-- Organization owner už read-only ověřil base repository permission `none`,
+- Vlastník Organizace už dokončil jednorázovou aktivaci `Lazurio for GitHub`;
+- Vlastník Organizace už read-only ověřil base repository permission `none`,
   aktivní členství v Teamu `builders`, jeho `WRITE` granty na všechny aktivní
-  non-restricted repozitáře a nulový Builder grant na `infra` i další
-  restricted repozitáře;
+  non-restricted repozitáře a nulový grant Přispěvatelů modulů na `infra`
+  i další restricted repozitáře;
 - kanonický Lazurio Root `<home>/Lazurio` už prošel `lazurio install` a má
   skutečnou složku `organizations/`;
-- Organization root repo `<login>/<login>_GEN3` existuje na `main`, obsahuje
-  validní Forge binding a uživatel jej může číst.
+- Organization root repo `<login>/<login>_GEN4` nebo `<login>/<login>_GEN3`
+  existuje na `main`, obsahuje validní Forge binding a uživatel jej může číst.
+  `company.gen3.json` ani blok `compatibility` nejsou potřeba.
 
 Příkaz je local-only. Nikdy nevytváří nebo nemění GitHub repo, GitHub App grant,
 Team membership, branch rules, visibility, port ani commit. K založení remote
 Organization slouží oddělený explicitní activation postup.
 
-Role gate (`--role builder` i `--role steward`) rozhoduje stejně jako GitHub:
-role je připravená, když přihlášený účet má na každém repozitáři
-instalačního scope efektivní WRITE nebo vyšší (`GET /repos/{owner}/{repo}` →
-`permissions`). Jakou cestou přístup vznikl — kterýkoli Team, přímý
-collaborator nebo Organization role — gate nezkoumá; Team membership, Team
-granty ani `teams[].forge_binding` nejsou podmínkou. Neaktivní členství nebo
-odebraný grant se projeví chybějícím efektivním WRITE a gate blokuje; stejně
-blokuje neověřitelný účet, jiná identita root repa i každá neúspěšná provider
-observace. Scope tvoří Organization root a aktivní ordinary sloty určené dané
-roli; `planned_slot`, restricted/Admin-only sloty a sloty s malformed access
-deklarací se záměrně nezařazují a gate nad nimi neprovede žádné provider
-čtení. Na hostované Organization Mašině (`LAZURIO_WORKSPACE_PROFILE=hosted`)
-gate pokrývá jen to, co instalace pro Team Mašiny (`LAZURIO_TEAM_ID`)
-skutečně materializuje: root, jeho root sloty a Workspace Moduly, jejichž
-`teams` Team Mašiny obsahují, včetně jejich `workspace/<module>/db`; Moduly
-jiných Teamů ani productionspace ji neblokují. Hostovaná Mašina instaluje jen
-svou Organizaci (`LAZURIO_ORGANIZATION_SLUG` = `company.slug`) a Team, který
-manifest deklaruje; nevalidní konfigurace (`workspace_configuration_invalid`),
-cizí Organizace (`hosted_organization_mismatch`) nebo nedeklarovaný Team
+Role gate volí `--role module-contributor` pro Přispěvatele modulu nebo
+`--role module-maintainer` pro Správce modulu. Staré hodnoty `builder` a
+`steward` CLI přijímá jen jako zastaralé aliasy s varováním na stderr; report
+a `required_roles` manifestu dál nesou tyto nasazené hodnoty (rozhodnutí
+0234). Volba vybírá instalační scope a gate je instalační WRITE gate, ne důkaz
+role modulu: Správce modulu potřebuje tam, kde repozitář umí branch rules,
+`maintain`, a Přispěvatel modulu existuje jen tam, kde je repozitář umí
+(rozhodnutí 0232). Dostupnost branch rules gate nečte, takže
+`access.status: "ready"` roli modulu nedokazuje a handoff ji tak nepodává.
+Gate rozhoduje stejně jako GitHub: instalace je připravená, když přihlášený
+účet má na každém repozitáři instalačního scope efektivní WRITE nebo vyšší
+(`GET /repos/{owner}/{repo}` → `permissions`). Jakou cestou přístup vznikl —
+kterýkoli Team, přímý collaborator nebo Organization role — gate nezkoumá;
+Team membership, Team granty ani `teams[].forge_binding` nejsou podmínkou.
+Neaktivní členství nebo odebraný grant se projeví chybějícím efektivním WRITE
+a gate blokuje; stejně blokuje neověřitelný účet, jiná identita root repa i
+každá neúspěšná provider observace. Scope tvoří Organization root a aktivní
+ordinary sloty určené dané roli; `planned_slot`, restricted sloty jen pro
+Admina Organizace a sloty s malformed access deklarací se záměrně nezařazují a
+gate nad nimi neprovede žádné provider čtení. Na hostované Organization Mašině
+(`LAZURIO_WORKSPACE_PROFILE=hosted`) gate pokrývá jen to, co instalace pro
+Team Mašiny (`LAZURIO_TEAM_ID`) skutečně materializuje: root, jeho root sloty
+a Workspace Moduly, jejichž `teams` Team Mašiny obsahují, včetně jejich
+`workspace/<module>/db`; Moduly jiných Teamů ani productionspace ji neblokují.
+Hostovaná Mašina instaluje jen svou Organizaci (`LAZURIO_ORGANIZATION_SLUG` =
+`company.slug`) a Team, který manifest deklaruje; nevalidní konfigurace
+(`workspace_configuration_invalid`), cizí Organizace
+(`hosted_organization_mismatch`) nebo nedeklarovaný Team
 (`hosted_team_not_declared`) instalaci zablokují ještě před čtením repozitářů
 a před materializací rootu, s `--role` i bez něj.
 
@@ -274,7 +291,9 @@ nejdřív spustí `lazurio install --json` a při troubleshootingu také
 `lazurio doctor --tool-updates --json`. Install Core odlišuje chybějící nástroj
 od stavu `*_not_on_path`; přesnou podporovanou Bun verzi dál vlastní
 `package.json#packageManager`. Podporovaný Node rozsah vlastní jedině
-`lazurio/package.json#engines.node`; aktuálně je to `>=22.12.0`. Pro novou
+`tools.node.minimum` v `lazurio/toolchain.json` (`engines.node`
+v `lazurio/package.json` je tatáž hodnota pro npm); aktuálně je to
+`>=22.12.0`. Pro novou
 Mašinu použij po výslovném souhlasu aktuální
 [oficiální Node.js LTS](https://nodejs.org/en/download), nikoli vlastní
 latest resolver nebo neznámý registry package. Install Core i Doctor spouštějí
@@ -284,17 +303,17 @@ materializací.
 ### User-facing instalace bez konzole
 
 Krátký prompt výše je vědomě end-to-end: Task Agent provádí CLI, instalátory,
-úpravy `PATH` i ověření přes své background nástroje a nepředává člověku
+úpravy `PATH` i ověření přes své background nástroje a nepředává uživateli
 příkazy k ručnímu spuštění. Terminal ani PowerShell se neotevírají jako
 user-facing okno. Nativní browser autorizace GitHubu, UAC, heslo nebo jiný
 systémový consent jsou přípustné lidské kroky, protože potvrzují osobní nebo
 privilegovanou operaci; Agent je sám vyvolá a předem lidsky vysvětlí.
 
 Pokud konkrétní agentní harness neumí požadovaný proces spustit bez viditelné
-konzole, Agent nepřenese shellovou práci na člověka a nevydá instalaci za
+konzole, Agent nepřenese shellovou práci na uživatele a nevydá instalaci za
 hotovou. Vrátí přesný platformní blocker pro opravu instalačního surface.
 Úplný relaunch Codexu po změně persistentního `PATH` provede Agent sám, pokud
-to harness bezpečně umí; jinak jediný fallback požadovaný po člověku je zavřít
+to harness bezpečně umí; jinak jediný fallback požadovaný po uživateli je zavřít
 a znovu otevřít grafickou aplikaci Codex, nikdy Terminal nebo PowerShell.
 
 Bun není připravený jen tím, že `bun --version` vrátí přesnou verzi. Verzované
@@ -332,7 +351,7 @@ $env:Path = (@($machinePath, $userPath) | Where-Object { $_ }) `
 Tento krok nic nezapisuje do registru ani shell profilu a nepoužívá ručně
 dohledaný verzovaný package adresář. Umožní instalační relaci pokračovat, ale
 není finálním důkazem. Po dokončení právě rozpracované atomické operace Agent
-do chatu zapíše přesný resume bod a Operátor úplně ukončí Codex včetně všech
+do chatu zapíše přesný resume bod a uživatel úplně ukončí Codex včetně všech
 oken a znovu jej spustí. Teprve nový čistý proces z relaunchnutého Codexu musí
 bez tohoto snippet najít tytéž příkazy. Nový terminál spuštěný starým Codexem
 stále dědí jeho environment snapshot a nestačí. Jejich skutečnou identitu a
@@ -353,9 +372,9 @@ nevyberou potichu jinou instalaci. Absolutní cesta je diagnostika, nikoli
 potvrzení původu nebo bezpečnosti balíčku.
 
 Git potřebuje alespoň 2.31.0 (absolutní cesty z rev-parse), GitHub CLI 2.57.0
-(ověření aktivního účtu). Jejich kanonický kontrakt drží
-`lazurio/core/toolchain-lib.mjs`. Node minimum vlastní
-`lazurio/package.json#engines.node`; Bun zůstává přesně pinovaný přes
+(ověření aktivního účtu). Jejich minima drží `lazurio/toolchain.json`
+(`tools.git`, `tools.gh`) a čte je `lazurio/core/toolchain-lib.mjs`. Node
+minimum je tamtéž (`tools.node.minimum`); Bun zůstává přesně pinovaný přes
 `lazurio/package.json#packageManager`. Codex musí vrátit rozpoznatelnou
 stabilní verzi svého CLI; Lazurio dnes nepoužívá funkci vyžadující novější
 číselné minimum. Novější upstream release je samostatné doporučení v
@@ -403,7 +422,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1
 Použij aktuální oficiální stable, ne preview ani verzi napevno opsanou z manuálu.
 Před spuštěním platí scoped instalační nebo aktualizační mandát pro Codex a
 příslušnou vrstvu `PATH`. Už udělený mandát se nevyžaduje podruhé; chybí-li,
-Agent nejdřív připraví přesnou nápravu a požádá Operátora o souhlas.
+Agent nejdřív připraví přesnou nápravu a požádá uživatele o souhlas.
 Doctor ani `lazurio update` tento příkaz nikdy nespouštějí. `lazurio install`
 zůstává reportem machine gate, ne instalátorem externího toolchainu.
 
@@ -486,6 +505,38 @@ Když prompt změnu konkrétní vrstvy `PATH` neautorizuje, Agent vrátí přesn
 instalační report a vyžádá si souhlas; User souhlas se neinterpretuje jako
 Machine souhlas a dočasná absolutní cesta není přípustný bypass gate.
 
+### Codex: nástroj na otázky
+
+Agent se uživatele ptá nástrojem harnessu na otázky (decision 0211). Codex
+ho jako `request_user_input` v režimu Default nabízí jen se zapnutou funkcí
+`default_mode_request_user_input`. V Codexu 0.163.0 je ve stavu „under
+development“ a ve výchozím stavu vypnutá. Zapíná se pro každou Mašinu
+v uživatelském `~/.codex/config.toml`, který sdílí Codex CLI i Codex
+Desktop. Zapni ji oficiálním příkazem, který zbytek souboru zachová:
+
+```sh
+codex features enable default_mode_request_user_input
+```
+
+Výsledkem je v `~/.codex/config.toml` tento záznam:
+
+```toml
+[features]
+default_mode_request_user_input = true
+```
+
+Je to změna nastavení Codexu na Mašině, proto ji proveď se souhlasem
+uživatele; soubor nepřepisuj celý. Ověř ji příkazem `codex features list`,
+kde má řádek `default_mode_request_user_input` hodnotu `true`. Projeví se po
+novém spuštění Codexu. Codex na zapnutou funkci ve vývoji upozorní
+varováním; to je očekávané.
+
+Claude Code nabízí `AskUserQuestion` ve výchozím stavu a nic se nezapíná.
+Hermes `clarify` vykreslí v Telegramu volby jako tlačítka. Fork T3 Code
+v Lazuriu funkci pro svá vlákna Codexu v Prostředích zapne samostatnou
+změnou, která se teprve připravuje; do jejího nasazení na ni nespoléhej.
+Kde nástroj chybí, platí textový fallback z decision 0211.
+
 ## GitHub přihlášení není Git transport
 
 `gh auth status` dokazuje API přihlášení, nikoli schopnost Gitu číst privátní
@@ -515,7 +566,7 @@ uživatelský ověřovací (device) kód a
 user-facing kód je určený k opsání do browseru a standardně expiruje. Do
 schránky, issue, repozitáře ani trvalého diagnostického logu jej nekopíruje.
 Interní OAuth `device_code`, access token a privátní klíč nikdy nezobrazí.
-Po otevření autorizační stránky jasně řekne Operátorovi jediný čekající lidský
+Po otevření autorizační stránky jasně řekne uživateli jediný čekající lidský
 krok. Po dokončení stejné relace ověří:
 
 ```sh
@@ -532,7 +583,7 @@ standardním GitHub postupem. Nejdřív ověř existující klíč a jeho vazbu 
 správný GitHub účet. Samostatné `gh ssh-key add` použij jen jako repair již
 přihlášeného účtu, ne jako druhý výchozí onboarding tok. Vytvoření nového SSH
 klíče a jeho nahrání je změna přístupu a Agent ji smí udělat jen s výslovným
-souhlasem Operátora pro tuto mašinu a účet; privátní klíč nikdy nevypisuje ani
+souhlasem uživatele pro tuto mašinu a účet; privátní klíč nikdy nevypisuje ani
 nevkládá do repozitáře. Potom zopakuje přesný `git ls-remote`, ne celý login.
 
 Referenční chování drží oficiální dokumentace
@@ -554,9 +605,9 @@ Instalační prompt pro novou Builder Mašinu musí tuto hranici uvést výslovn
   svolení k této přesné změně přístupu;
 - po přihlášení nebo opravě klíče vždy ověř exact root pomocí `git ls-remote`
   a teprve potom spusť
-  `lazurio organization install <github-login> --role builder`.
+  `lazurio organization install <github-login> --role module-contributor`.
 
-Chce-li Operátor bez dalšího přerušení autorizovat SSH bootstrap, prompt má
+Chce-li uživatel bez dalšího přerušení autorizovat SSH bootstrap, prompt má
 říct: „Pokud pro tento účet chybí použitelný SSH klíč, máš svolení vytvořit na
 této Mašině nový ed25519 klíč, nahrát přes `gh ssh-key add` pouze jeho veřejnou
 část na právě ověřený GitHub účet a ověřit exact Organization root. Privátní
@@ -565,8 +616,8 @@ klíč nikdy nevypisuj ani nekopíruj mimo standardní SSH custody této Mašiny
 ## Konvergentní postup
 
 ```sh
-lazurio organization install <github-login> --role builder --json
-lazurio organization install <github-login> --role builder --json
+lazurio organization install <github-login> --role module-contributor --json
+lazurio organization install <github-login> --role module-contributor --json
 lazurio doctor
 ```
 
@@ -577,7 +628,7 @@ ověření, dokud současně neplatí:
 2. `lazurio doctor --tool-updates --json` nemá žádný required `fail`,
    `blocked` ani `incomplete`; chybějící nebo nečitelná verze povinného Gitu,
    GitHub CLI, Node.js či Codexu není warning, ale nedokončená instalace;
-3. `lazurio organization install <github-login> --role builder --json` je
+3. `lazurio organization install <github-login> --role module-contributor --json` je
    `current` nebo bezpečně `updated`, `access.status` je `ready` a exact SSH
    root probe prošel;
 4. finální `lazurio doctor` je zelený včetně všech deklarovaných podřízených
@@ -587,57 +638,57 @@ ověření, dokud současně neplatí:
 
 Organization manifest deklaruje u každého slotu `default_access` a
 `required_roles`. Slot s `default_access: restricted` (nebo `private`) je
-**restricted** — Admin-only scope. Klasifikace se čte výhradně z této
-deklarace, nikdy z názvu nebo cesty (`infra` není restricted proto, že se tak
-jmenuje). `expected`, `optional` i `role_based` jsou běžné sloty: Sync se o ně
-pokusí a chybějící GitHub grant vrátí pravdivě jako
+**restricted** — scope jen pro Admina Organizace. Klasifikace se čte výhradně
+z této deklarace, nikdy z názvu nebo cesty (`infra` není restricted proto, že
+se tak jmenuje). `expected`, `optional` i `role_based` jsou běžné sloty: Sync
+se o ně pokusí a chybějící GitHub grant vrátí pravdivě jako
 `materialization_source_unavailable`. Neznámý režim nebo malformed
 `required_roles` je fail-safe `access_classification_unknown`: nic se
-neklonuje, nic se na GitHubu nečte a Organization owner opraví manifest.
+neklonuje, nic se na GitHubu nečte a Vlastník Organizace opraví manifest.
 
 Tři cesty se liší jen v tom, co udělají s **absentním** restricted slotem:
 
 ```sh
 lazurio organization install <github-login> --json
-lazurio organization install <github-login> --role steward --json
-lazurio organization install <github-login> --role builder --json
+lazurio organization install <github-login> --role module-maintainer --json
+lazurio organization install <github-login> --role module-contributor --json
 ```
 
-- **Bez `--role`** je instalace explicitní Admin operace
+- **Bez `--role`** je instalace explicitní operace Admina Organizace
   (`scope.restricted_slots: "include"`): absentní restricted slot se
   materializuje stejně jako běžné.
-- **`--role steward` a `--role builder`** (`scope.restricted_slots: "exclude"`)
-  materializují jen běžné sloty a jejich descendants včetně podporovaných
-  aktivních `repository_db_mount` na `mission-control/db` nebo
-  `workspace/<module>/db`; deprecated `modules/<module>/db` se nematerializuje.
-  Restricted slot i každý slot pod
-  ním skončí ve výsledku jako `current` s reason `excluded_by_role_scope`:
-  nad nimi neproběhne žádný `git clone`, `fetch`, `ls-remote` ani `gh api`.
-  Tento stav je záměrný a odlišný od chybějícího grantu
+- **`--role module-maintainer` a `--role module-contributor`**
+  (`scope.restricted_slots: "exclude"`) materializují jen běžné sloty a jejich
+  descendants včetně podporovaných aktivních `repository_db_mount` na
+  `mission-control/db` nebo `workspace/<module>/db`; deprecated
+  `modules/<module>/db` se nematerializuje. Restricted slot i každý slot pod
+  ním skončí ve výsledku jako `current` s reason `excluded_by_role_scope`: nad
+  nimi neproběhne žádný `git clone`, `fetch`, `ls-remote` ani `gh api`. Tento
+  stav je záměrný a odlišný od chybějícího grantu
   (`materialization_source_unavailable`, `next_action.kind: github_access`).
-  Steward gate před klonem read-only ověří efektivní WRITE přihlášeného účtu
-  na Organization rootu a běžných slotech, jejichž `required_roles` jsou
-  prázdné, `*` nebo jmenují `steward`; blokovaný gate vrátí
-  `steward_access_not_ready` a nic nematerializuje.
+  Gate pro `--role module-maintainer` před klonem read-only ověří efektivní
+  WRITE přihlášeného účtu na Organization rootu a běžných slotech, jejichž
+  `required_roles` jsou prázdné, `*` nebo jmenují `steward`; blokovaný gate
+  vrátí `steward_access_not_ready` a nic nematerializuje.
 - **Běžný `lazurio update`** (`restricted_slot_policy: "defer"`) absentní
   restricted slot nikdy automaticky neklonuje a vrátí `current` s reason
   `restricted_not_materialized`. Už namountované restricted checkouty dál
-  aktualizuje jako každý jiný. Partial Steward instalace tedy zůstane stabilní
-  i po dalších Sync bězích; jediná cesta k restricted slotu je explicitní
-  Admin install výše.
+  aktualizuje jako každý jiný. Částečná instalace podle role tedy zůstane
+  stabilní i po dalších Sync bězích; jediná cesta k restricted slotu je
+  explicitní instalace Admina Organizace výše.
 - **Doctor** hlásí záměrně absentní restricted slot jako advisory
   `restricted_not_materialized` (severity `neutral`) s návodem na explicitní
-  Admin install. Chybějící povinná aplikace (`expected`) nebo povinný datový
+  instalaci Admina Organizace. Chybějící povinná aplikace (`expected`) nebo povinný datový
   mount zůstává required `fail`; malformed deklarace je blocking
   `access_classification_unknown`.
 
-Steward Agent po instalaci reportuje zvlášť: aplikace ready, data mount
+Agent Správce modulu po instalaci reportuje zvlášť: aplikace ready, data mount
 `repository_db_current`/`repository_db_materialized` a seznam
 `excluded_by_role_scope` slotů; vyloučený restricted slot nikdy nevydává za
 access blocker ani neřeší vyžádáním grantu.
 
 Každý doporučený warning má v handoffu explicitní disposition: opraveno,
-vědomě přijato Operátorem, nebo blokováno chybějící pravomocí. Required nález
+vědomě přijato uživatelem, nebo blokováno chybějící pravomocí. Required nález
 se pouze „vezme na vědomí“ nikdy. Po změně perzistentního PATH Agent spustí
 novou Codex relaci a z ní čistý proces; na Windows nestačí nový terminál
 otevřený ze starého Codexu ani Explorer se starým environment snapshotem.
@@ -659,13 +710,34 @@ vyžadovala další materializační krok a dovolila by lokální drift. Diagnos
 lane nepřepisuje žádný obsah ani symlink/junction odhadem; každý konflikt vrátí
 Agentovi k bezpečné opravě v owning repu.
 
+Stejná hranice platí pro závislosti Organization Apps. Bun hoisted linker
+materializuje Organization-local `file:` balíček kopírovací cestou, která pod
+standardním ne-elevovaným účtem bez Developer Mode skončí
+`EPERM: failed copying files from cache to destination` bez ohledu na
+`--backend`; elevovaný terminál ji maskuje, ale není podporovaný consumer.
+Launchpad, Doctor i update proto na Windows spouštějí
+`bun install --frozen-lockfile --linker=isolated`: Bun přesný cíl hardlinkuje
+do `node_modules/.bun` a do `node_modules` vystaví junction, což nevyžaduje
+žádné privilegium ani Developer Mode. Příkaz spouští Bun, který App připíná
+v `package.json#packageManager`, a App bez přesného pinu Bun uživatele jako
+dřív (decision 0171 s dodatkem z 2026-10-24); volbu `--linker` zná Bun od
+verze 1.2.19, takže ji umí každá verze od minima v `lazurio/toolchain.json`. Lockfile zůstává byte-identický, Lazurio
+přijme jen store, jehož každý soubor je totožný filesystem objekt se souborem
+deklarovaného cíle, a layout je pnpm-like bez hoistingu tranzitivních balíčků.
+Agent tento stav neobchází spuštěním Codexu „jako správce“, zapnutím Developer
+Mode ani ruční kopií balíčku do `node_modules`.
+
 CLI Root nevybírá ani neukládá jako další konfiguraci. Produkční instalace
 vždy používá `~/Lazurio` na macOS/Linuxu a `%USERPROFILE%\\Lazurio` na
-Windows. Tím mají lidé i Agenti jednu předvídatelnou cestu a absolutní cesta
-současně nese uživatele Mašiny. `--root` proto tato operace nepřijímá.
+Windows. Tím mají uživatelé i Agenti jednu předvídatelnou cestu a absolutní cesta
+současně nese OS účet Mašiny. `--root` proto tato operace nepřijímá.
 
-První běh materializuje exact Organization root do
-`organizations/<CanonicalLogin>_GEN3` a přes běžný update reconciler doplní
+První běh materializuje exact Organization root do složky pojmenované podle
+root repa, `organizations/<CanonicalLogin>_GEN4` nebo
+`organizations/<CanonicalLogin>_GEN3`. Existující složka stejného loginu
+s druhou příponou zůstává: Prostředí může mít `organizations/X_GEN3`
+s originem už na `X_GEN4`, než se složka přejmenuje (rozhodnutí N2). Dvě
+složky jedné Organizace instalaci zastaví. Pak přes běžný update reconciler doplní
 dostupné deklarované Moduly. Potom může tentýž explicitní installer atomicky
 doplnit aktivní `repository_db_mount` pouze na root-space `mission-control/db`
 nebo kanonickém `workspace/<module>/db`, vždy jen pod právě jedním deklarovaným
@@ -733,7 +805,7 @@ Reprodukovaný obecný problém Lazurio instalátoru reportuj podle
 `HumanAndMachines/Lazurio`; Organization-specific problém patří do privátního
 owning repa. Instalační Agent smí issue vytvořit nebo doplnit jen tehdy, když
 prompt obsahuje explicitní publikační mandát pro tento repo. Jinak vrátí
-sanitizovaný issue draft a exact cílový repo v handoffu.
+sanitizovaný návrh issue a exact cílový repo v handoffu.
 
 ## Logo Organizace
 

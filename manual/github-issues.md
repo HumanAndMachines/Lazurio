@@ -13,11 +13,12 @@ decision recordu a znalost do Knowledgebase.
 
 | Nález | GitHub Issue patří do |
 | --- | --- |
-| Lazurio installer, CLI, Launchpad, Guide nebo sdílený manuál | `HumanAndMachines/Lazurio` |
+| Lazurio installer, CLI, Launchpad, Guide nebo sdílený manuál rootu (GEN3) | `HumanAndMachines/Lazurio` |
+| Samotné Lazurio v GEN4: Folder a jeho instrukce, příkaz `lazurio` Platformy, Launchpad Prostředí, Chat, prohlížeč Prostředí, Module Standard | `Lazurio/LazurioPlatform` (veřejné, bez obsahu Organizace) |
 | Organization root kontrakt nebo org-wide proces | privátní root repo dané Organizace |
 | Jedna aplikace nebo Modul | přesný repo Modulu |
 | Plán, priorita, assignee nebo stav realizace | Mission Control, ne Issue tracker |
-| Personalspace, secrets nebo neveřejný obsah bez bezpečného owning repa | nepublikovat; předat sanitizovaný draft Operátorovi |
+| Personalspace, secrets nebo neveřejný obsah bez bezpečného owning repa | nepublikovat; předat sanitizovaný návrh uživateli |
 
 Nikdy neposílej Organization-specific obsah do veřejného Lazurio repa jen
 proto, že se problém projevil během instalace. Do upstream issue patří pouze
@@ -34,7 +35,8 @@ Před vytvořením issue Agent:
    Personalspace, lokální uživatelská jména a zbytečné absolutní cesty;
 4. vytvoří nový issue, nebo k přesně shodnému issue přidá novou evidence;
 5. vrátí URL v instalačním handoffu a dál bez pověření issue nezavírá,
-   nepřiřazuje ani nemění jeho priority.
+   nemění jeho priority a nepřiřazuje ho, kromě eskalace chybějícího práva
+   (níže).
 
 Pro Lazurio použij issue template
 `.github/ISSUE_TEMPLATE/installation-report.md`. Strojově bezpečný postup je:
@@ -44,7 +46,7 @@ gh issue list --repo HumanAndMachines/Lazurio --state all \
   --search "<stable reason code nebo stručný symptom>" --limit 50
 gh issue create --repo HumanAndMachines/Lazurio \
   --title "<stručný reprodukovatelný problém>" \
-  --body-file "<absolutní cesta k sanitizovanému dočasnému draftu>"
+  --body-file "<absolutní cesta k sanitizovanému dočasnému návrhu>"
 ```
 
 Issue body má obsahovat problém, prostředí bez osobních údajů, přesnou
@@ -56,8 +58,11 @@ Zapsat issue nebo ho doplnit komentářem je trvalý mandát každého Task Agen
 (decision 0163): otevřený technický problém, nejistotu nebo nález, který
 nejde hned vyřešit, Agent po kontrole duplicit a sanitizaci sám zapíše do
 přesného owning repa, uvede URL v handoffu a pokračuje na práci, která na
-issue nestojí. Předem se neptá. Mandát se nevztahuje na uzavření, assignment
-ani prioritizaci issue; ty dělá jen na pokyn Operátora.
+issue nestojí. Předem se neptá. Mandát se nevztahuje na uzavření ani
+prioritizaci issue a na assignment jen s jedinou výjimkou: když Agentovi chybí
+právo, zapíše issue do kořenového repozitáře Organizace a přiřadí ho tomu, kdo
+právo smí udělit (eskalace chybějícího práva, 0219, #702). Jinak uzavření,
+assignment i prioritizaci dělá jen na pokyn uživatele.
 
 Instalační prompt může owning repo pojmenovat předem. Doporučená věta:
 
@@ -65,7 +70,7 @@ Instalační prompt může owning repo pojmenovat předem. Doporučená věta:
 > kontrole duplicit a sanitizaci vytvořit nebo doplnit GitHub Issue v
 > `HumanAndMachines/Lazurio` a uvést jeho URL v handoffu. Nezveřejňuj secrets,
 > Personalspace ani Organization-specific data a issue nezavírej ani
-> nepřiřazuj.
+> nepřiřazuj, kromě eskalace chybějícího práva podle `manual/github-issues.md`.
 
 Agent se u každé nové reprodukované vady znovu neptá a nezůstane jen u lokální
 poznámky: po kontrole duplicit a sanitizaci issue proaktivně vytvoří nebo
@@ -74,7 +79,7 @@ fakt; otevřenou otázku zapiš jako otázku a uveď, co je ověřené a co ne.
 
 Když Issues nejsou povolené, GitHub účet nemá potřebné právo, síť je
 nedostupná nebo public-safety není jistá, Agent nic neobchází a nezapisuje
-fallback do jiné Organizace. Vrátí Operátorovi hotový sanitizovaný body draft,
+fallback do jiné Organizace. Vrátí uživateli hotový sanitizovaný návrh issue,
 exact cílový repo a důvod, proč jej nezveřejnil.
 
 ## Migrace starých JSON ledgerů

@@ -2,7 +2,14 @@ import { toolInvocation } from "../core/tool-invocation-lib.mjs";
 import { machineOffersPersonalspace, readMachineAssignment } from "../core/machine-identity-lib.mjs";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "fs";
 import { readFile, readdir } from "fs/promises";
+import { homedir } from "os";
 import { basename, dirname, join, posix } from "path";
+import {
+  bunVersionCached,
+  exactBunPin,
+  moduleBunCacheBytes,
+  moduleBunRoot,
+} from "./bun-runtime-lib.mjs";
 import {
   discoverLaunchpadApps,
   organizationRelativePathIssue,
@@ -34,7 +41,9 @@ import {
   validateDoctorReport,
 } from "./doctor-surface-lib.mjs";
 import {
+  isCanonicalOrganizationRepositorySlot,
   isCanonicalOrganizationRepositorySlotPath,
+  isOrganizationGuestSlot,
   isOrganizationRootSlotDescendantPath,
   isOrganizationRootSlotPath,
   classifyOrganizationSlotAccess,
@@ -43,6 +52,8 @@ import {
   normalizeOrganizationSlotRequiredRoles,
   organizationRepositorySlotCollectionIssues,
   organizationSlotCatalogPresentation,
+  organizationSlotDeclaresHomeOrganization,
+  organizationSlotHomeOrganization,
   organizationSlotPathScope,
   organizationSlotProjectsToLocalMachine,
   organizationSlotRepositoryBranch,
@@ -63,11 +74,14 @@ import {
   classifyToolVersion,
   classifyBunRuntime,
   classifyNodeRuntime,
+  compareStableVersions,
   nodeVersionFromOutput,
   OFFICIAL_BUN_INSTALL_DOCS_URL,
   officialBunInstallCommand,
   readRequiredBunVersion,
-  readRequiredNodeVersionRange,
+  readToolchainManifest,
+  requiredNodeVersionRange,
+  requiredToolVersions,
   resolveExecutableOnPath,
 } from "../core/toolchain-lib.mjs";
 
@@ -455,6 +469,8 @@ export async function buildLaunchpadDoctorReport(options = {}) {
         inspectUpdates: options.inspectDeveloperToolUpdates ?? inspectDeveloperToolUpdates,
       })
     : [];
+  // Information only: the Bun the mounted Apps pin and Lazurio's runtime cache.
+  const moduleRuntimes = await moduleRuntimesCheck({ root: appsResponse.root, apps: appsResponse.apps });
   // Personalspace doctor check (CAC-0048) — METADATA ONLY (počty, validita,
   // gbrain mount stav). Nikdy nečte obsah osobních modulů ani gbrain zápisů a
   // osobní aplikace se NIKDY nemíchají do org appsResponse. Selhání personalspace
@@ -493,6 +509,7 @@ export async function buildLaunchpadDoctorReport(options = {}) {
   return buildDoctorReportFromAppsResponse(appsResponse, {
     environmentChecks,
     extraChecks: [
+      moduleRuntimes,
       ...toolUpdateChecks,
       ...worktreeChecks,
       ...personalspaceChecks,
@@ -840,7 +857,7 @@ async function worktreePackageRoots({ companiesRoot, worktree, absoluteWorktreeP
     targetPath: organizationRoot,
   });
   if (!organizationBoundary.ok || !organizationBoundary.targetRealPath) {
-    return { ok: false, detail: "Organization owner root nelze bezpečně ukotvit." };
+    return { ok: false, detail: "Root Organizace, které worktree patří, nelze bezpečně ukotvit." };
   }
   const worktreeBoundary = await inspectDirectoryWithinCanonicalBoundary({
     rootPath: organizationRoot,
@@ -1234,8 +1251,10 @@ async function attachModuleApplicationProjections({ companiesRoot, organizations
     const declarations = Array.isArray(organization.module_declarations)
       ? organization.module_declarations
       : [];
+    // Hostující Modul (DEV-6694) hostitel nespouští: jeho lazurio.module.json
+    // patří domovské Organizaci a nevzniká z něj App ani její readiness.
     const modules = declarations.filter(
-      (slot) => slot.ui_exposure === "module" && slot.space !== "productionspace",
+      (slot) => slot.ui_exposure === "module" && slot.space !== "productionspace" && slot.guest !== true,
     );
     const moduleRootPaths = declarations.map((slot) => posix.join(organization.path, slot.path));
     for (const slot of modules) {
@@ -1481,14 +1500,17 @@ async function readOrganizationSpaces(
   // Vnořený child slot i explicitní repository-db slot jsou technické mounty
   // pro Doctor/search/publish flow, ne samostatné Launchpad module dlaždice.
   // Diagnostics-only klasifikace je záměrně nezávislá na přítomnosti parent
-  // slotu (AVALTAR může dočasně deklarovat jen mission-control/db). Pro resolver
+  // slotu (Organizace může dočasně deklarovat jen mission-control/db). Pro resolver
   // a Doctor (module_declarations) slot zůstává.
   const declarationPaths = projectedModuleDeclarations.map((slot) => slot.path);
   const isNestedChildSlot = (slot) =>
     declarationPaths.some((path) => path !== slot.path && slot.path.startsWith(`${path}/`));
+  // Hostující Modul jiné Organizace (DEV-6694) hostitel nespouští: nemá
+  // dlaždici ani start, jen read-only záznam v guest_modules.
   const tileModules = projectedModuleDeclarations.filter(
-    (slot) => slot.ui_exposure === "module" && !isNestedChildSlot(slot),
+    (slot) => slot.ui_exposure === "module" && !isNestedChildSlot(slot) && slot.guest !== true,
   );
+  const guestModules = projectedModuleDeclarations.filter((slot) => slot.guest === true);
   // Fyzická repository boundary zůstává autoritou pro runtime a Git operace.
   // Sdílený Workspace modul se ale smí explicitně prezentovat jednou v sekci
   // Organizace, aby se stejná dlaždice neopakovala v každém Teamu.
@@ -1541,6 +1563,7 @@ async function readOrganizationSpaces(
     teams,
     workspaces,
     productionspace,
+    guest_modules: guestModules,
     team_access: unevaluatedTeamAccess(),
     module_declarations: moduleDeclarations,
     space_readiness: {
@@ -1628,9 +1651,14 @@ function ambiguousOrganizationRepositorySlots(manifestSlots, companyModules) {
   const normalizedEntries = (slots) => slots.flatMap((slot) => {
     if (!slot || typeof slot.path !== "string") return [];
     const path = normalizeOrganizationSlotPath(slot.path);
-    if (!path || !isCanonicalOrganizationRepositorySlotPath(path)) return [];
-    const id = isCanonicalOrganizationRepositorySlotPath(slot.path)
-      ? organizationSlotRepositoryId(slot, path)
+    if (!path) return [];
+    if (organizationSlotDeclaresHomeOrganization(slot)) {
+      if (!isOrganizationGuestSlot(slot)) return [];
+    } else if (!isCanonicalOrganizationRepositorySlotPath(path)) {
+      return [];
+    }
+    const id = isCanonicalOrganizationRepositorySlot(slot)
+      ? organizationSlotRepositoryId(slot, path)?.toLowerCase() ?? null
       : null;
     return [{ slot, path, id }];
   });
@@ -1675,7 +1703,7 @@ function unevaluatedTeamAccess() {
     status: "not_evaluated",
     memberships: [],
     reason: "github_team_membership_adapter_not_connected",
-    message: "Členství Buildera v Teamech zatím Launchpad živě neověřuje. Manifest určuje přiřazení modulů; skutečný přístup vždy určuje GitHub.",
+    message: "Členství Přispěvatele modulu v Teamech zatím Launchpad živě neověřuje. Manifest určuje přiřazení modulů; skutečný přístup vždy určuje GitHub.",
   };
 }
 
@@ -1802,7 +1830,11 @@ function slotScopeContractIssues(manifest, config) {
       );
       continue;
     }
-    if (!isCanonicalOrganizationRepositorySlotPath(slot.path)) {
+    // Neplatnou deklaraci hostujícího slotu hlásí discovery jako slot issue
+    // s přesným kódem (slot_home_organization_invalid,
+    // slot_home_organization_is_host, slot_guest_path_invalid).
+    if (organizationSlotDeclaresHomeOrganization(slot) && !isOrganizationGuestSlot(slot)) continue;
+    if (!isCanonicalOrganizationRepositorySlot(slot)) {
       issues.push(
         `${source}: slot path ${JSON.stringify(slot.path)} není kanonická podporovaná Organization-relative repo boundary`,
       );
@@ -2106,14 +2138,23 @@ function classifyModuleSlotReadiness(
       return {
         severity: "neutral",
         reason: "role_not_entitled",
-        message: "Checkout podle lokálně deklarovaných rolí tohoto Principála není očekávaný.",
+        message: "Checkout podle lokálně deklarovaných rolí tohoto uživatele není očekávaný.",
+      };
+    }
+    if (classification !== "restricted" && slot.guest === true) {
+      // Přístup k hostujícímu Modulu drží granty domovské Organizace; když
+      // checkout chybí, hostitel běží dál a Doctor to jen oznamuje.
+      return {
+        severity: "neutral",
+        reason: "guest_module_absent",
+        message: `Hostující Modul Organizace ${slot.home_organization} tu zatím není; lazurio update ho naklonuje vaším GitHub přístupem do této Organizace. Bez přístupu zůstává mimo a nic dalšího neblokuje.`,
       };
     }
     if (classification === "restricted") {
       return {
         severity: "neutral",
         reason: "restricted_not_materialized",
-        message: "Restricted slot není namountovaný a běžný update ho záměrně automaticky neklonuje. Materializaci provede jen explicitní Admin `lazurio organization install <login>` bez --role.",
+        message: "Restricted slot není namountovaný a běžný update ho záměrně automaticky neklonuje. Materializaci provede jen Admin Organizace explicitním `lazurio organization install <login>` bez --role.",
       };
     }
     return {
@@ -2191,7 +2232,7 @@ function normalizeModuleSlot(slot) {
   if (!slot || typeof slot !== "object" || typeof slot.path !== "string" || slot.path.trim() === "") {
     return null;
   }
-  if (!isCanonicalOrganizationRepositorySlotPath(slot.path)) return null;
+  if (!isCanonicalOrganizationRepositorySlot(slot)) return null;
   const path = normalizeOrganizationSlotPath(slot.path);
   if (
     !path
@@ -2201,6 +2242,7 @@ function normalizeModuleSlot(slot) {
     return null;
   }
   const slug = organizationSlotRepositoryId(slot, path);
+  const homeOrganization = organizationSlotHomeOrganization(slot);
   if (slug === null) return null;
   const space = organizationSlotScope(slot, path);
   const teams = organizationSlotTeams(slot, path);
@@ -2215,7 +2257,7 @@ function normalizeModuleSlot(slot) {
     name: slot.name ?? humanizeSlug(
       space === "root"
         ? path.split("/").filter((segment) => !["workspace", "modules", "productionspace"].includes(segment)).join("-")
-        : slug,
+        : slug.slice(slug.indexOf("/") + 1),
     ),
     path,
     space,
@@ -2232,6 +2274,9 @@ function normalizeModuleSlot(slot) {
     repo,
     branch,
     ui_exposure: catalogPresentation.ui_exposure,
+    ...(homeOrganization === null
+      ? {}
+      : { home_organization: homeOrganization, guest: true }),
   };
 }
 
@@ -2358,7 +2403,7 @@ export function codexRuntimeCheck({
       title: "Codex CLI",
       message:
         `Windows našel pouze target-specific kandidát ${targetCommand}, ale příkaz codex chybí. `
-        + "Tento stav není připravený. Agent musí nejdřív požádat Principála o výslovný souhlas; potom použijte oficiální OpenAI standalone Windows instalátor a kontrolu zopakujte z nového procesu.",
+        + "Tento stav není připravený. Agent musí nejdřív požádat uživatele o výslovný souhlas; potom použijte oficiální OpenAI standalone Windows instalátor a kontrolu zopakujte z nového procesu.",
       paths: [],
       links: [],
       details: [
@@ -2408,10 +2453,12 @@ function withCodexInstallationGuidance(check, platform) {
   };
 }
 
-export function toolVersionCheck({ tool, id, title, pathExecutable, cwd, env, run = runCommand }) {
+// `toolchain` (lazurio/toolchain.json) holds the minimums; without one, the
+// manifest Lazurio loaded with.
+export function toolVersionCheck({ tool, id, title, pathExecutable, cwd, env, toolchain = undefined, run = runCommand }) {
   if (!pathExecutable) return requiredToolFailure({ id, title, message: `${title} není dostupné v PATH.`, pathExecutable, args: ["--version"] });
   const result = run(pathExecutable, ["--version"], { cwd, env });
-  const version = classifyToolVersion(tool, result.ok ? result.stdout : null);
+  const version = classifyToolVersion(tool, result.ok ? result.stdout : null, toolchain && requiredToolVersions(toolchain));
   const compatible = result.ok && version.status === "compatible";
   return { id, title, status: compatible ? "ok" : "fail", severity: "required",
     message: compatible ? `${title} je dostupné v PATH: ${result.stdout.trim()}`
@@ -2550,7 +2597,7 @@ export function bunRuntimeCheck({
     title: "Bun runtime",
     message: current
       ? `Bun ${runtime.current_version} odpovídá Lazurio toolchain autoritě.`
-      : `Bun ${runtime.current_version} neodpovídá požadované verzi ${runtime.required_version}; Agent musí nejdřív požádat Principála o souhlas s aktualizací.`,
+      : `Bun ${runtime.current_version} neodpovídá požadované verzi ${runtime.required_version}; Agent musí nejdřív požádat uživatele o souhlas s aktualizací.`,
     paths: ["package.json"],
     links: [],
     details: [
@@ -2565,7 +2612,8 @@ export function bunRuntimeCheck({
 export function nodeRuntimeCheck({
   companiesRoot,
   command = resolveExecutableOnPath("node"),
-  requiredRange = readRequiredNodeVersionRange({ root: join(import.meta.dirname, "..") }),
+  toolchain = readToolchainManifest(),
+  requiredRange = requiredNodeVersionRange(toolchain),
   run = runCommand,
 } = {}) {
   if (!command) {
@@ -2576,7 +2624,7 @@ export function nodeRuntimeCheck({
       severity: "required",
       title: "Node.js",
       message,
-      paths: ["lazurio/package.json"],
+      paths: ["lazurio/toolchain.json"],
       links: [{
         label: "Oficiální Node.js LTS",
         kind: "external",
@@ -2598,7 +2646,7 @@ export function nodeRuntimeCheck({
       severity: "required",
       title: "Node.js",
       message: "Příkaz node je v PATH, ale jeho stabilní verzi se nepodařilo ověřit.",
-      paths: ["lazurio/package.json"],
+      paths: ["lazurio/toolchain.json"],
       links: [{
         label: "Oficiální Node.js LTS",
         kind: "external",
@@ -2624,8 +2672,8 @@ export function nodeRuntimeCheck({
     title: "Node.js",
     message: compatible
       ? `Node.js ${runtime.current_version} odpovídá Lazurio toolchain rozsahu ${runtime.required_range}.`
-      : `Node.js ${runtime.current_version} neodpovídá požadovanému rozsahu ${runtime.required_range}; Agent musí nejdřív požádat Principála o souhlas s instalací aktuálního oficiálního Node.js LTS.`,
-    paths: ["lazurio/package.json"],
+      : `Node.js ${runtime.current_version} neodpovídá požadovanému rozsahu ${runtime.required_range}; Agent musí nejdřív požádat uživatele o souhlas s instalací aktuálního oficiálního Node.js LTS.`,
+    paths: ["lazurio/toolchain.json"],
     links: compatible
       ? []
       : [{
@@ -2680,7 +2728,7 @@ function toolUpdateDoctorCheck(observation) {
       status: "warn",
       severity: "recommended",
       title: `${observation.title} · aktualizace`,
-      message: `${observation.title} ${observation.current_version} má novější oficiální verzi ${observation.latest_version}. Agent ji nesmí instalovat automaticky; musí nejdřív požádat Principála o souhlas.`,
+      message: `${observation.title} ${observation.current_version} má novější oficiální verzi ${observation.latest_version}. Agent ji nesmí instalovat automaticky; musí nejdřív požádat uživatele o souhlas.`,
       paths: [],
       links,
       details: [...details, "next_action: ask_principal_before_update"],
@@ -2705,7 +2753,7 @@ function toolUpdateDoctorCheck(observation) {
       status: required ? "fail" : "warn",
       severity: required ? "required" : "recommended",
       title: `${observation.title} · dostupnost`,
-      message: `${observation.title} není dostupný v PATH. Může chybět nebo být nainstalovaný mimo PATH; instalace není hotová, dokud jej nový čistý proces nespustí. Agent musí před instalací nebo změnou PATH nejdřív požádat Principála o souhlas.`,
+      message: `${observation.title} není dostupný v PATH. Může chybět nebo být nainstalovaný mimo PATH; instalace není hotová, dokud jej nový čistý proces nespustí. Agent musí před instalací nebo změnou PATH nejdřív požádat uživatele o souhlas.`,
       paths: [],
       links: [],
       details: [...details, "next_action: ask_principal_before_install"],
@@ -2817,7 +2865,7 @@ function withBunInstallationGuidance(check, { platform, requiredVersion }) {
   const installCommand = officialBunInstallCommand({ platform, version: requiredVersion });
   return {
     ...check,
-    message: `${check.message} Agent musí nejdřív požádat Principála o výslovný souhlas; potom použijte oficiální Bun instalátor připnutý přesně na ${requiredVersion}; balíček z jiného registru není náprava. Potom kontrolu zopakujte z nového čistého procesu.`,
+    message: `${check.message} Agent musí nejdřív požádat uživatele o výslovný souhlas; potom použijte oficiální Bun instalátor připnutý přesně na ${requiredVersion}; balíček z jiného registru není náprava. Potom kontrolu zopakujte z nového čistého procesu.`,
     links: [...check.links, {
       label: "Oficiální instalace Bun",
       kind: "external",
@@ -3414,7 +3462,11 @@ function workspaceDeclarationCheck(appsResponse) {
         ];
     for (const slot of slots) {
       if (slot.status && statusCounts[slot.status] !== undefined) statusCounts[slot.status] += 1;
-      if (slot.ui_exposure === "diagnostics-only") {
+      if (slot.guest === true) {
+        details.push(
+          `info: ${organization.path}/${slot.path}: hostující Modul Organizace ${slot.home_organization} (${slot.status ?? "unknown"})`,
+        );
+      } else if (slot.ui_exposure === "diagnostics-only") {
         details.push(
           `info: ${organization.path}/${slot.path}: diagnostics-only data repo (${slot.status ?? "unknown"})`,
         );
@@ -3666,6 +3718,79 @@ export function runtimeAppStatus(app) {
   if (runtime.status === "unhealthy") return "warn";
   if (runtime.status === "starting" || runtime.status === "unknown") return "warn";
   return "ok";
+}
+
+/**
+ * The Bun versions the mounted Apps pin (decision 0171, addendum of
+ * 2026-10-24), as information only: never a warning or a failure. Each exact
+ * pin (`packageManager: bun@x.y.z`) with the number of Apps on it and where its
+ * Bun comes from: the user's Bun when its version is the pin (the resolver's
+ * first choice, no cache needed), otherwise Lazurio's runtime cache for this
+ * system, or a fetch on the first start. Then the cache's size. A pin that is
+ * not exact is MS-02's finding and is not listed here. The user's own Bun
+ * stays measured exactly by `platform.bun_path`.
+ */
+export async function moduleRuntimesCheck({
+  root,
+  apps = [],
+  cacheRoot = moduleBunRoot(homedir()),
+  system = undefined,
+  userBunVersion = userBunVersionOf(resolveBunExecutable()),
+}) {
+  const appsByVersion = new Map();
+  const packagePaths = new Set(apps
+    .map((app) => app?.package_path)
+    .filter((path) => typeof path === "string" && path !== ""));
+  for (const packagePath of packagePaths) {
+    const packageJson = await readFile(join(root, ...packagePath.split("/")), "utf8")
+      .then((text) => JSON.parse(text))
+      .catch(() => null);
+    const pin = exactBunPin(packageJson?.packageManager);
+    if (pin === null) continue;
+    const version = pin.slice("bun@".length);
+    appsByVersion.set(version, (appsByVersion.get(version) ?? 0) + 1);
+  }
+  const versions = [...appsByVersion.keys()].sort(compareStableVersions);
+  const cached = new Map();
+  for (const version of versions) cached.set(version, await bunVersionCached(version, { cacheRoot, system }));
+  const bytes = await moduleBunCacheBytes({ cacheRoot });
+  const source = (version) => version === userBunVersion
+    ? "Bun uživatele"
+    : cached.get(version) ? "v mezipaměti" : "stáhne se při prvním startu";
+  const pins = versions.map((version) =>
+    `${version} (${formatCount(appsByVersion.get(version), "aplikace", "aplikace", "aplikací")}, ${source(version)})`);
+  const cache = bytes === 0 ? "mezipaměť Bunu Lazuria je prázdná" : `mezipaměť Bunu Lazuria zabírá ${formatBytes(bytes)}`;
+  return {
+    id: "launchpad.module_runtimes",
+    status: "ok",
+    severity: "runtime",
+    title: "Bun aplikací",
+    message: pins.length === 0
+      ? `Žádná aplikace nepřipíná přesnou verzi Bunu; ${cache}.`
+      : `Aplikace připínají Bun ${pins.length === 1 ? pins[0] : `${pins.slice(0, -1).join(", ")} a ${pins.at(-1)}`}; ${cache}.`,
+    paths: [],
+    links: [],
+    details: [
+      ...versions.map((version) => `bun@${version}: apps ${appsByVersion.get(version)}, cached ${cached.get(version) ? "yes" : "no"}`),
+      `cache: ${cacheRoot}`,
+      `cache_bytes: ${bytes}`,
+      `user_bun: ${userBunVersion ?? "unknown"}`,
+    ],
+  };
+}
+
+// The version of the user's Bun, which the resolver tries first for each pin;
+// null when it does not answer with an exact version.
+function userBunVersionOf(executable, run = runCommand) {
+  const result = run(executable, ["--version"]);
+  const version = result.ok ? result.stdout.trim() : "";
+  return /^\d+\.\d+\.\d+$/u.test(version) ? version : null;
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} kB`;
+  return `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
 // Souhrn se odvozuje JEDINOU funkcí surfacu (`buildSummary`/`summarizeStatus`

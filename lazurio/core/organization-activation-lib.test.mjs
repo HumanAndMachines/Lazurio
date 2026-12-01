@@ -169,8 +169,11 @@ test("Organization manifest schema literals stay pinned to their Core authoritie
   const organizationBinding = organizationManifestSchema.$defs.organizationForgeBinding.properties;
   const repositoryBinding = organizationManifestSchema.$defs.repositoryForgeBinding.properties;
   expect(organizationBinding.locator.pattern).toBe(ORGANIZATION_GITHUB_LOGIN_PATTERN.source);
-  expect(organizationBinding.organization_id.pattern).toBe(ORGANIZATION_POSITIVE_GITHUB_ID_PATTERN.source);
-  expect(repositoryBinding.repository_id.pattern).toBe(ORGANIZATION_POSITIVE_GITHUB_ID_PATTERN.source);
+  // The schema pinned from LazurioPlatform names one GitHub ID definition.
+  const githubId = organizationManifestSchema.$defs.githubId;
+  expect(organizationBinding.organization_id).toEqual({ $ref: "#/$defs/githubId" });
+  expect(repositoryBinding.repository_id).toEqual({ $ref: "#/$defs/githubId" });
+  expect(githubId.pattern).toBe(ORGANIZATION_POSITIVE_GITHUB_ID_PATTERN.source);
   expect(organizationManifestSchema.properties.organization.properties.metadata.propertyNames.not.enum)
     .toEqual(ORGANIZATION_LEGACY_COMPANY_RESERVED_FIELDS);
   expect(organizationManifestSchema.properties.extensions.properties.legacy.propertyNames.not.enum)
@@ -309,7 +312,7 @@ test("Organization root resolver returns the six compatibility states through on
   }
 });
 
-test("canonical-only state rejects a stale legacy compatibility projection receipt", () => {
+test("canonical-only state reports a stale projection digest but never decides by it (LZD-0041 B)", () => {
   const modulesManifest = organizationModules();
   const canonicalManifest = canonicalOrganization(modulesManifest);
   canonicalManifest.compatibility.legacy_projection.sha256 = `sha256:${"0".repeat(64)}`;
@@ -319,14 +322,13 @@ test("canonical-only state rejects a stale legacy compatibility projection recei
     canonicalManifest,
     modulesManifest,
   })).toMatchObject({
-    state: "conflict",
-    resource: null,
-    resource_count: 0,
+    state: "current",
+    resource_count: 1,
     projection: {
       declared_hash: canonicalManifest.compatibility.legacy_projection.sha256,
       actual_hash: null,
     },
-    issues: expect.arrayContaining(["canonical_projection_hash_invalid"]),
+    issues: ["canonical_projection_hash_invalid"],
   });
 });
 
@@ -702,7 +704,7 @@ test("Organization settings ride next to the resource and never touch projection
     status: "valid",
     source: "lazurio.organization.json",
     values: { integrations: { composio: { allowed: false } } },
-    effective: [{ key: "integrations.composio.allowed", governed: true, value: false }, ...ungovernedMicrosoft365()],
+    effective: [{ key: "integrations.composio.allowed", governed: true, value: false }, ...ungovernedMicrosoft365(), { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, { key: "workspace.tabs", governed: false, value: null }, { key: "tools", governed: false, value: null }],
     issues: [],
   });
   expect(plain.settings).toMatchObject({ status: "absent", source: "lazurio.organization.json", values: {} });
@@ -1050,7 +1052,7 @@ function fixture({ owner = true, canCreate = true, app = {}, root = {} } = {}) {
 // The Microsoft 365 company app (decision 0162, addendum 2026-10-14) is not
 // declared by these fixtures, so its keys stay ungoverned.
 function ungovernedMicrosoft365() {
-  return ["tenant_id", "client_id", "apps", "callbacks"].map((field) => ({
+  return ["tenant_id", "client_id", "apps", "callbacks", "send_mail"].map((field) => ({
     key: `integrations.microsoft365.${field}`,
     governed: false,
     value: null,

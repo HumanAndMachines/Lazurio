@@ -1,9 +1,12 @@
 # Hosted Workspace machine parity contract
 
 > **Stav (2026-09-18):** hosted identita Launchpadu je přepnutá na model
-> decision 0146 (`manual/decision-register.md`): každá aplikace běží na kořeni
+> decision 0146 (veřejný rejstřík `docs/decision-register.md` v
+> `Lazurio/LazurioPlatform`): každá aplikace běží na kořeni
 > vlastního hostname `https://<app>.<machine>.<domain>/` (dílna = hostovaná VM,
-> jen z tailnetu), produkční workspace aplikace na `<app>.<org>.lazurio.io`,
+> jen z tailnetu podle decision 0243; referenční Organizace do svého návratu do
+> tailnetu i přes veřejný vstup serveru podle decision 0213), produkční workspace
+> aplikace na `<app>.<org>.lazurio.io`,
 > bare hostname VM je rozcestník. Pre-0146 tvar `<module>.<team>.<domain>` a
 > jeho path routing jsou **superseded**; tento dokument dál platí jen pro
 > parity rozsah synchronizace, jednu logickou Builder mašinu, runner a
@@ -56,12 +59,12 @@ stabilní vstupy do dílny a modulový lifecycle nevlastní. Produkční aplikac
 projektuje jen z ověřeného deployment katalogu, nikdy z vývojového lifecycle
 stavu Workspace.
 
-Launchpad je jediný owner modulových procesů. Po vlastní readiness z Organization
-manifestů odvodí všechny workspace moduly exact Teamu a výchozí App každého z
-nich udržuje asynchronně. Chyba jednoho Modulu neblokuje ostatní. Na restartu
-začne každý Modul z `main`; Builder může pro aktuální Launchpad session přepnout
-Modul na exact Mission Control-owned worktree. Kliknutí se nepersistuje a hosted
-`Stop` je odmítnutý.
+Launchpad je jediný owner modulových procesů. Po vlastní readiness z
+Organization manifestů odvodí všechny workspace moduly exact Teamu a výchozí
+App každého z nich udržuje asynchronně. Chyba jednoho Modulu neblokuje
+ostatní. Na restartu začne každý Modul z `main`; Přispěvatel modulu může pro
+aktuální Launchpad session přepnout Modul na exact Mission Control-owned
+worktree. Kliknutí se nepersistuje a hosted `Stop` je odmítnutý.
 
 Hosted identitu tvoří pouze:
 
@@ -103,7 +106,7 @@ bun run parity:workspace -- \
 
 `--organization` je exact `company.slug`, nikoli název mount adresáře. Runner
 jeho cestu získá ze stejné scan-first discovery jako Launchpad, takže například
-slug `Macano-Tech` korektně najde mount `organizations/Macano-Tech_GEN3` bez
+slug `Acme-Tech` korektně najde mount `organizations/Acme-Tech_GEN3` bez
 druhého mapování.
 
 `live` ověří discovery, Doctor, static module lease, worktree provenienci,

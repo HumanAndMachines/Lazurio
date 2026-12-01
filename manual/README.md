@@ -25,18 +25,25 @@ Maintenance agent před zásahem ověřuje:
 - `package.json` — root workflow pro `bun run check`, `bun run doctor` a spuštění Launchpadu.
 - `AGENTS.md` — rozhodovací pravidla pro agenty před vstupem do organizace.
 - `MAP.md` — lidský rozcestník.
-- `launchpad/` — sdílený builder-first Lazurio Launchpad (decision 0047 v manual/decision-register.md, reviduje CEO-first 0024): surface pro Buildery Organizace (Organization Builder) — spouštění aplikací z `main` i z worktrees podle Mission Control plánů (decision 0049), read-only přehled productionspace a dynamické načítání Organizací/Workspaces/modulů se stavy `available` / `missing_access` / `planned_slot`; Admin Organizace (Organization Admin), vstup Uživatelů Organizace (Organization User) do produkčních workspace aplikací a deploy/server konfigurace patří do Lazurio Dashboardu.
-- `guide/` — sdílený netechnický onboarding kurz do práce s digitální kanceláří a AI kolegy; mechanismy rootu a Organizací drží `manual/` a MAP.md, dokud nevznikne plánovaná cesta „mapa systému“.
+- `launchpad/` — sdílený Lazurio Launchpad, dílna Přispěvatelů modulů (decision 0047 v manual/decision-register.md, reviduje CEO-first 0024; role podle 0234): spouštění aplikací z `main` i z worktrees podle Mission Control plánů (decision 0049), read-only přehled productionspace a dynamické načítání Organizací/Workspaces/modulů se stavy `available` / `missing_access` / `planned_slot`; nastavení Admina Organizace, vstup Členů Organizace do produkčních workspace aplikací a deploy/server konfigurace patří do Lazurio Dashboardu.
+- `guide/` — sdílený netechnický onboarding kurz do práce s digitální kanceláří a AI agenty; mechanismy rootu a Organizací drží `manual/` a MAP.md, dokud nevznikne plánovaná cesta „mapa systému“.
 - `organizations/README.md` — jediné trackované vysvětlení lokálního Organization mountpointu; konkrétní `organizations/*` jsou gitignored nested repos.
 - `personalspace/` — privátní osobní repo mimo GitHub organizace.
 - `templates/` — doplňkové šablony.
-- `drafts/` — lokální prostor bez dlouhodobé autority.
+- `drafts/` — starší lokální prostor bez dlouhodobé autority; nové pracovní
+  soubory patří do `~/Documents/<úkol>/`.
 - `manual/security/local-secret-custody.md` — standard pro lokální držení
   OAuth client JSONů, token helper souborů a dalších secret artefaktů mimo Git.
+- [Cizí tailnety na stanovišti](station-tailnets.md) — na Linuxovém Prostředí
+  (stanoviště 0217) jeden `tailscaled` v plném režimu na cizí tailnet ve
+  vlastním kontejneru: `bun run tailnet`, tailnet zvolený u každého příkazu
+  (`run`, `proxy`, `ssh-proxy`), převzetí headless klientů, záruky, selhání
+  a guard, který agentům nedovolí měnit tailnet samotného Prostředí.
 - [Servisní připravenost agentů](agent-service-readiness.md) — návrh společné
   acceptance pro neinteraktivní servis, nezávislou obnovu a dostupnost modulu
   přes běžnou URL; rozlišuje dnešní hranice a cílovou automatickou konvergenci.
-- [Prohlížeč Environmentu](environment-browser.md) — jedna architektura
+- [Prohlížeč Environmentu](environment-browser.md) — záznam GEN3; autoritou je
+  LazurioPlatform `docs/environment-browser.md`. Jedna architektura
   prohlížeče Environmentu pro Launchpad, T3 Code, Lazurio MausBot a Codex Desktop:
   principy, kdo co vlastní, smlouva hostitelské aplikace a pravidla pro
   aktualizace forků a nové verze upstreamu (dodatek 0191 z 2026-10-11).
@@ -62,7 +69,7 @@ Maintenance agent před zásahem ověřuje:
 - `manual/lazurio-manifest-family.md` — přijatý Organization kontrakt pro
   `lazurio.organization.json` a navazující reader-first rollout; pojmenování
   Personalspace zůstává samostatný proposal a tento krok nic nemigruje.
-- `manual/desktop-execution-agent-collaboration.md` — baseline spolupráce Buddy a workspace-local AI kolegů s Claude/Codex Desktop App agenty: Desktop agent dělá maximum práce, Buddy drží QA gate a reviewer routing.
+- `manual/desktop-execution-agent-collaboration.md` — baseline spolupráce Buddyho a delegujících Kolegů s Claude/Codex Desktop App agenty: Desktop agent dělá maximum práce a QA gate s reviewer routingem drží ten, kdo práci delegoval.
 - `manual/worktree-management.md` — cílový CAC-0065 kontrakt pro standardizované
   Lazurio a Organization worktree environments, manifestovou dependency
   hydrataci, Launchpad read model a PR-aware bezpečný cleanup; do implementace
@@ -71,10 +78,10 @@ Maintenance agent před zásahem ověřuje:
   0118): root doctor svolává vlastní doctory namountovaných rep podle deklarace
   v manifestu, agreguje z vnořených reportů a rozbitého potomka hlásí nahlas.
   Nese i slovník `not_applicable` / `blocked` / `incomplete`.
-- `manual/hosted-buddy-vps.md` — pro agenty v source checkoutu: jak zjistit, jestli Operátor má hostovaného Buddyho, co s hostem smíš a nesmíš dělat, a pravidlo, že na VPS platí vygenerovaný Buddy resident root a privátní profil místo source pravidel.
+- `manual/buddy.md` — pro agenty v source checkoutu: Buddy v Osobním Prostředí podle decision 0210, kde leží jeho profil a paměť, kdo k němu smí a že dosavadní hostované instalace se do své migrace řídí pravidly svého hostu. Stará cesta `manual/hosted-buddy-vps.md` je jen odkaz sem.
 - `manual/lazurio-resident-profiles.md` — public-safe a offline dostupné
-  vysvětlení Buddyho, AI Kolegy, instalovaného non-Git Lazurio Rootu,
-  aktualizací, incidentů a odděleného source checkoutu.
+  vysvětlení Lazurio Residenta a jeho profilu Workspace, instalovaného non-Git
+  Lazurio Rootu, aktualizací, incidentů a odděleného source checkoutu.
 - `manual/personalspace-modules-and-hosted-gbrain.md` — seed koncept pro personalspace privátní moduly, per-user/per-colleague aplikace, hosted GBrain a Obsidian-compatible sync/reader model.
 - `manual/app/v1/` — statická read-only aplikace technického manuálu (`index.html`); nesmí držet pravidla, která nejsou zapsaná v manuálu nebo root dokumentech.
 
@@ -110,13 +117,11 @@ organizations/<org>/
   jen bezpečné minimum, na rozdíl od jednotného kontraktu workspace modulů
   (decision 0041 body 6–7 v manual/decision-register.md).
 
-Při migraci z Workspace GEN2 rozděl Organizace repozitáře mezi `workspace/` a `productionspace/`: product/runtime repozitáře, které nejsou workspace moduly, patří do `productionspace/`; kancelářské a firemní aplikace do `workspace/`.
-
 ## Personalspace pravidlo
 
-`personalspace/` je vedle `organizations/`, protože patří do osobního GitHub účtu vlastníka počítače nebo AI kolegy. Není to repo v žádné klientské ani provozní GitHub organizaci. Cílově nemá být jen privátní složka: má mít privátní moduly analogické workspace modulům, per-user/per-colleague aplikace a GBrain rozhraní pro nahlížení do osobní/Buddy paměti. Viz `manual/personalspace-modules-and-hosted-gbrain.md`.
+`personalspace/` je vedle `organizations/`, protože patří do osobního GitHub účtu vlastníka počítače. Není to repo v žádné klientské ani provozní GitHub organizaci. Cílově nemá být jen privátní složka: má mít privátní moduly analogické workspace modulům, per-user/per-colleague aplikace a GBrain rozhraní pro nahlížení do osobní/Buddy paměti. Viz `manual/personalspace-modules-and-hosted-gbrain.md`.
 
-Root/Buddy/operator secrets, které nepatří do konkrétní Organizace, patří do
+Secrets rootu, Buddyho a uživatele, které nepatří do konkrétní Organizace, patří do
 gitignored `personalspace/<owner>_GEN3/secrets/<provider>/<scope>/<purpose>` s adresáři
 `0700` a soubory `0600`. Secrets konkrétního kolegy uvnitř Organizace patří
 do `organizations/<org>/company/colleagues/<os-user>/private/secrets/...`.
@@ -179,8 +184,10 @@ runtime/cache cesty, ne custody source of truth.
 - [Native Windows E2E lab](windows-e2e-lab.md) — reálný Windows 11 consumer
   proof pro instalaci, restart, rollback a Windows-only bugy bez hardcodování
   privátního notebooku do veřejného Lazuria.
-- [GEN2 → GEN3 migration manual](gen2-to-gen3-migration.md) — převod GEN2 workspace do Organization modelu včetně pravidla, že obecný Organization-local `guide/` se maže a nahrazuje shared `Lazurio/guide`.
-- [Workspace module version lifecycle](workspace-module-version-lifecycle.md) — standard `v0`/`v1`/`v2`/`v3` pro standardní workspace moduly, repository-db v3 writer/draft/publish pipeline, template propagation a Pricebook v3 dogfood.
+- [Workspace module version lifecycle](workspace-module-version-lifecycle.md) — standard `v0`/`v1`/`v2`/`v3` pro standardní workspace moduly, repository-db v3 pipeline od zápisu přes nepublikované změny k Publikaci, template propagation a Pricebook v3 dogfood.
+- [Práce s forky](forks.md) — distribuční a plný fork, obnova z releasu
+  upstreamu, release tagy a kontrola historie před přepsáním branche; model
+  Lazuria má přednost před modelem forku.
 - [Doctor worktree management](worktree-management.md) — shaping manuál a
   implementační řezy CAC-0065 pro jeden Organization environment se skutečnými
   nested Git worktrees, dependencies a bezpečným uvolněním disku po PR.
@@ -190,11 +197,10 @@ runtime/cache cesty, ne custody source of truth.
 ## Migrační roadmapa a inventáře
 
 - [Template promotion a sync](template-promotion-and-sync.md) — operativní runbook obou směrů template flow: update Organizací z OrganizationTemplate (content sync, managed/override/manual, hash kontrola) a promotion org poznatků do template (anonymizovaná extrakce); template-first default.
-- [GEN2 → GEN3 organization sync inventory](gen2-gen3-sync-inventory.md) — read-only inventory pro explicitně zadaný legacy→GEN3 Organization pár, včetně shared-root/template promotion hints bez ukládání Organization-specific dat do rootu.
 
 ## Spolupráce s Desktop agenty
 
-- [Desktop execution agent collaboration](desktop-execution-agent-collaboration.md) — baseline pro spolupráci Buddy a AI kolegů s Claude/Codex Desktop App agenty.
+- [Desktop execution agent collaboration](desktop-execution-agent-collaboration.md) — baseline pro spolupráci Buddyho a delegujících Kolegů s Claude/Codex Desktop App agenty.
 
 ## Aktivní maintenance plány
 

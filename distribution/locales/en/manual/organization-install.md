@@ -14,20 +14,20 @@ subsequent chapters of this runbook; the short prompt neither replaces nor
 extends it.
 
 <!-- lazurio-guide:organization-install-short:start -->
-> Prepare this Machine as a Lazurio Builder for the GitHub Organization
-> `<github-organization>`. First, using read-only checks, verify the platform,
-> the current account, the Git state, and live permissions. Before this Machine
-> is installed, the Organization owner must install the GitHub App
-> **Lazurio for GitHub** for **All repositories** and complete the one-time
-> activation; as a Builder, do not repeat their `admin:org` check and do not
-> infer the App state from its unavailability.
-> Before the first Builder installation, the Organization owner must also
-> set base repository permission `none`, verify the Team `builders` and its active
-> members, grant that Team `WRITE` on the canonical root and every active
-> non-restricted repo, and grant Builders no access to `infra` or any other
-> restricted repo. If live read-back cannot prove that state, do not begin the
-> installation; return the exact missing member, Team, or repository grant to
-> the owner.
+> Prepare this Machine for a Module Contributor's work in the GitHub
+> Organization `<github-organization>`. First, using read-only checks, verify
+> the platform, the current account, the Git state, and live permissions.
+> Before this Machine is installed, the Organization Owner must install the
+> GitHub App **Lazurio for GitHub** for **All repositories** and complete the
+> one-time activation; as a Module Contributor, do not repeat their `admin:org`
+> check and do not infer the App state from its unavailability.
+> Before the first Module Contributor installation, the Organization Owner must
+> also set base repository permission `none`, verify the Team `builders` and its
+> active members, grant that Team `WRITE` on the canonical root and every active
+> non-restricted repo, and grant Module Contributors no access to `infra` or any
+> other restricted repo. If live read-back cannot prove that state, do not begin
+> the installation; return the exact missing member, Team, or repository grant
+> to the Organization Owner.
 >
 > You have my explicit permission to install any missing Git, GitHub CLI,
 > Node.js LTS, Codex CLI, and the exactly versioned Bun from their official
@@ -78,7 +78,7 @@ extends it.
 >
 > Run convergently `lazurio install --json`,
 > `lazurio doctor --tool-updates --json`,
-> `lazurio organization install <github-organization> --role builder --json`
+> `lazurio organization install <github-organization> --role module-contributor --json`
 > and the final
 > `lazurio doctor`; resolve all safely fixable required findings within this
 > mandate and repeat the checks. Do not change access, secrets, or foreign
@@ -88,9 +88,9 @@ extends it.
 > exact discrepancy and request my decision on the proposed change. Finally,
 > start the Launchpad through the same supported path, verify the health of the
 > active applications, and hand over the `runtime ready` / `editing ready` /
-> `publishing ready` matrix. Never present `READ` as Builder-ready `WRITE`;
-> name any access blocker by the exact account, Team, and repository for the
-> Organization owner.
+> `publishing ready` matrix. Never present `READ` as the `WRITE` a Module
+> Contributor needs; name any access blocker by the exact account, Team, and
+> repository for the Organization Owner.
 <!-- lazurio-guide:organization-install-short:end -->
 
 ### Optional mandate for upgrades; filing Issues
@@ -106,7 +106,7 @@ a permanent Lazurio setting. Filing a general reproduced defect as a GitHub
 Issue needs no separate consent: it is a standing mandate of the Agent
 (decision 0163), and the addition below only names the target repository.
 
-Add only the paragraphs whose impact the Principal actually approves:
+Add only the paragraphs whose impact the user actually approves:
 
 > Update existing Git, GitHub CLI, and Codex CLI to the
 > current official stable versions, and Node.js to the current supported LTS.
@@ -126,7 +126,8 @@ Add only the paragraphs whose impact the Principal actually approves:
 > evidence—to create or extend a GitHub Issue in
 > `<installation-issue-repository>` and include its URL in the handoff. Do not
 > publish secrets, Personalspace, the local username, or Organization-specific
-> data. Do not close, assign, or prioritize the issue.
+> data. Do not close or prioritize the issue, and do not assign it except to
+> escalate a missing right as `manual/github-issues.md` describes.
 
 `<installation-issue-repository>` must be the exact owning repo, not a generic
 name. For the installer, CLI, Doctor, Launchpad, and shared manual, that is
@@ -140,12 +141,12 @@ explicitly named Organization.
 
 ## What turns a GitHub Organization into a Lazurio Organization
 
-The first constitutive step is installing the official GitHub App
-**Lazurio for GitHub** into the target GitHub Organization. For regular
-onboarding, the Organization owner selects **All repositories** in the GitHub
-installer. This creates the provider-side binding of the Organization to
-Lazurio, and future repositories do not end up in a hidden partial-access
-state. As long as the App is missing, the owner's read-only check returns
+The first constitutive step is installing the official GitHub App **Lazurio
+for GitHub** into the target GitHub Organization. For regular onboarding, the
+Organization Owner selects **All repositories** in the GitHub installer. This
+creates the provider-side binding of the Organization to Lazurio, and future
+repositories do not end up in a hidden partial-access state. As long as the
+App is missing, the Organization Owner's read-only check returns
 `github_app_installation_required` and remote activation must not proceed.
 
 `All repositories` is the canonical onboarding standard, not a second Lazurio
@@ -155,23 +156,24 @@ must include the canonical Organization root and all repositories that Lazurio
 is actually meant to serve, and its partial access must never be presented as
 the full Organization scope.
 
-### Design System: Read for every Organization member
+### Design System: Read for every Organization Member
 
-Every active Organization member, including accounts used by Automated
+Every active Organization Member, including accounts used by Automated
 Environments, must have at least GitHub **Read** access to every Organization
 and product Design System owned by that Organization. The rule must also live
 in its own `AGENTS.md`; preserve the corresponding block from
 `OrganizationTemplate_GEN3` when forking or synchronizing it. Organization-scoped
 work must not depend only on instructions in the enclosing Lazurio root.
 
-When creating or extracting a Design System repository, onboarding a member,
-or installing an Environment, compare active GitHub members, including
-automated accounts, against effective repository access. Preserve existing
-stronger permissions. An Admin with the approved mandate supplies Read through
-existing Teams or a scoped repository grant for accounts not covered by a Team,
-then verifies effective permissions again. Without this readback, onboarding or
-migration is incomplete; the handoff names the missing account, repository, and
-responsible Admin. Installer success alone does not prove this process gate.
+When creating or extracting a Design System repository, onboarding an
+Organization Member, or installing an Environment, compare active GitHub
+members, including automated accounts, against effective repository access.
+Preserve existing stronger permissions. An Organization Admin with the
+approved mandate supplies Read through existing Teams or a scoped repository
+grant for accounts not covered by a Team, then verifies effective permissions
+again. Without this readback, onboarding or migration is incomplete; the
+handoff names the missing account, repository, and responsible Organization
+Admin. Installer success alone does not prove this process gate.
 
 Read does not imply Write, public visibility, or another Organization's access.
 Do not create a second ACL or an automatic grant without a mandate. An uncreated
@@ -180,23 +182,25 @@ slot is activated.
 
 ### Access baseline before the first Builder Machine
 
-Installing the App alone does not prove that a new Builder can work in the
-right repositories while remaining outside restricted scope. Before the first
-Builder installation, the Organization owner completes and read-only verifies
-one provider configuration:
+Installing the App alone does not prove that a new Module Contributor can work
+in the right repositories while remaining outside restricted scope. Before the
+first Module Contributor installation, the Organization Owner completes and
+read-only verifies one provider configuration:
 
 1. The Organization base repository permission / API
    `default_repository_permission` is `none`; Organization membership alone
    grants no access to private repositories.
-2. The GitHub Team `builders` owns the general Builder role. The intended
-   Builder is an active Organization member and an active Team member, not a
-   pending invitation.
+2. The Module Contributor role is granted on GitHub by the Team `builders` (a
+   deployed identifier, decision 0234). The intended Module Contributor is an
+   active Organization Member and an active Team member, not a pending
+   invitation.
 3. The Team `builders` has user-facing **Write** (GitHub API `push`) on the
    canonical Organization root and every active non-restricted repository
-   assigned to Builders by the versioned Organization manifest.
-4. Neither the Team nor individual Builders have a Team or direct grant on
-   `infra` or any other slot with `default_access: restricted` / `private`.
-   An Organization Admin's access from the admin role is not a Builder grant.
+   assigned to Module Contributors by the versioned Organization manifest.
+4. Neither the Team nor individual Module Contributors have a Team or direct
+   grant on `infra` or any other slot with `default_access: restricted` /
+   `private`. An Organization Admin's access from their GitHub role is not a
+   Module Contributor grant.
 
 GitHub offers no persistent “all future repositories except `infra`” grant.
 Every new non-restricted repository therefore receives an explicit Team
@@ -205,7 +209,8 @@ the manifest; a restricted repository is not added. The canonical read-back
 and exact commands live in
 `manual/first-client-organization-rollout.md` §0a. A missing App scope, a base
 permission other than `none`, inactive membership, READ instead of WRITE, or a
-Builder grant on a restricted repository blocks Machine installation. The
+Module Contributor grant on a restricted repository blocks Machine
+installation. The
 local manifest and Lazurio installer neither repair this GitHub state nor
 create a parallel ACL.
 
@@ -213,32 +218,36 @@ The GitHub App itself does not replace the Organization source. A usable
 Lazurio Organization has all of the following at once:
 
 1. the `Lazurio for GitHub` App installed with a verified repository scope;
-2. the canonical root repo `<login>/<login>_GEN3` on `main` with a valid
-   Organization manifest and an immutable Forge binding;
+2. the canonical root repo `<login>/<login>_GEN4` or `<login>/<login>_GEN3` on
+   `main` with a valid Organization manifest and an immutable Forge binding.
+   When both exist, the root is the one its own documents declare
+   (`root_repository.locator` and `organization.forge_binding.locator`), GEN4
+   when both do; the name suffix alone never decides (LZD-0041 G1);
 3. a local mount created only by the convergent command
    `lazurio organization install`.
 
-After installing the App, the **GitHub Organization owner** verifies it once
+After installing the App, the **Organization Owner** on GitHub verifies it once
 via the immutable GitHub Organization ID:
 
 ```sh
 lazurio organization activate --check --github-id <immutable-id> --json
 ```
 
-Only the owner-observed result `outcome: "active"`, a matching App
-installation scope, and a valid root prove remote activation. The GitHub
+Only the Organization Owner-observed result `outcome: "active"`, a matching
+App installation scope, and a valid root prove remote activation. The GitHub
 settings page or the textual name of the Organization are not proof on their
 own.
 
-This activation is a provider-side owner gate, not a step on every working
-machine. The Builder does not repeat it and does not need `admin:org`: the
+This activation is a provider-side Organization Owner gate, not a step on every
+working machine. The Module Contributor does not repeat it and does not need
+`admin:org`: the
 installations endpoint is deliberately unobservable for them, and GitHub may
 return the boundary as HTTP 403 or even a hidden 404. Such a response proves
-neither a missing App nor a broken transport. The Builder materializes the
-already active Organization via
-`lazurio organization install <github-login> --role builder`. Before cloning,
-this proves that the signed-in account has effective WRITE or higher
-permission on every Builder repository in the install scope.
+neither a missing App nor a broken transport. The Module Contributor
+materializes the already active Organization via
+`lazurio organization install <github-login> --role module-contributor`. Before
+cloning, this proves that the signed-in account has effective WRITE or higher
+permission on every repository in the install scope of their role.
 
 ## Prerequisites
 
@@ -246,41 +255,52 @@ permission on every Builder repository in the install scope.
 - Git, the exactly pinned Bun, a supported Node.js, and the GitHub CLI are
   available in the `PATH` of a new clean process;
 - `gh auth status --hostname github.com` confirms the correct account;
-- the Organization owner has already completed the one-time activation of
+- the Organization Owner has already completed the one-time activation of
   `Lazurio for GitHub`;
-- the Organization owner has already read-only verified base repository
+- the Organization Owner has already read-only verified base repository
   permission `none`, active Team `builders` membership, its `WRITE` grants on
-  all active non-restricted repositories, and no Builder grant on `infra` or
-  any other restricted repository;
+  all active non-restricted repositories, and no Module Contributor grant on
+  `infra` or any other restricted repository;
 - the canonical Lazurio Root `<home>/Lazurio` has already gone through
   `lazurio install` and has a real `organizations/` folder;
-- the Organization root repo `<login>/<login>_GEN3` exists on `main`, contains
-  a valid Forge binding, and the user can read it.
+- the Organization root repo `<login>/<login>_GEN4` or `<login>/<login>_GEN3`
+  exists on `main`, contains a valid Forge binding, and the user can read it.
+  Neither `company.gen3.json` nor a `compatibility` block is required.
 
 The command is local-only. It never creates or changes a GitHub repo, a GitHub
 App grant, Team membership, branch rules, visibility, a port, or a commit. A
 separate explicit activation procedure serves to establish a remote
 Organization.
 
-The role gate (`--role builder` and `--role steward`) decides exactly like
-GitHub: the role is ready when the signed-in account has effective WRITE or
-higher on every repository in the install scope (`GET /repos/{owner}/{repo}`
-→ `permissions`). How that access was granted — any Team, a direct
-collaborator, or an Organization role — is not examined; Team membership, Team
-grants, and `teams[].forge_binding` are not conditions. An inactive membership
-or a revoked grant shows up as missing effective WRITE and the gate blocks; it
-also blocks on an unverifiable account, a different root repository identity,
-and every failed provider observation. The scope is the Organization root and
-the active ordinary slots assigned to the given role; `planned_slot`,
-restricted/Admin-only slots, and slots with a malformed access declaration are
-deliberately not included, and the gate performs no provider read over them.
-On a hosted Organization Machine (`LAZURIO_WORKSPACE_PROFILE=hosted`) the gate
-covers only what the install actually materializes for the Machine's Team
-(`LAZURIO_TEAM_ID`): the root, its root slots, and the Workspace Modules whose
-`teams` include the Machine's Team, including their `workspace/<module>/db`;
-other Teams' Modules and productionspace do not block it. A hosted Machine
-installs only its own Organization (`LAZURIO_ORGANIZATION_SLUG` =
-`company.slug`) and a Team the manifest declares; an invalid configuration
+The role gate takes `--role module-contributor` for a Module Contributor or
+`--role module-maintainer` for a Module Maintainer. The CLI accepts the old
+values `builder` and `steward` only as deprecated aliases with a warning on
+stderr; the report and the manifest's `required_roles` keep carrying these
+deployed values (decision 0234). The option selects the install scope, and the
+gate is an install WRITE gate, not proof of the Module role: a Module
+Maintainer needs `maintain` where the repository can have branch rules, and a
+Module Contributor exists only where it can (decision 0232). The gate does not
+read whether branch rules are available, so `access.status: "ready"` does not
+prove the Module role and the handoff does not present it so. The gate decides
+exactly like GitHub: the installation is ready when the signed-in account has
+effective WRITE or higher on every repository in the install scope
+(`GET /repos/{owner}/{repo}` → `permissions`). How that access was granted —
+any Team, a direct collaborator, or an Organization role — is not examined;
+Team membership, Team grants, and `teams[].forge_binding` are not conditions.
+An inactive membership or a revoked grant shows up as missing effective WRITE
+and the gate blocks; it also blocks on an unverifiable account, a different
+root repository identity, and every failed provider observation. The scope is
+the Organization root and the active ordinary slots assigned to the given
+role; `planned_slot`, restricted slots for the Organization Admin only, and
+slots with a malformed access declaration are deliberately not included, and
+the gate performs no provider read over them. On a hosted Organization Machine
+(`LAZURIO_WORKSPACE_PROFILE=hosted`) the gate covers only what the install
+actually materializes for the Machine's Team (`LAZURIO_TEAM_ID`): the root,
+its root slots, and the Workspace Modules whose `teams` include the Machine's
+Team, including their `workspace/<module>/db`; other Teams' Modules and
+productionspace do not block it. A hosted Machine installs only its own
+Organization (`LAZURIO_ORGANIZATION_SLUG` = `company.slug`) and a Team the
+manifest declares; an invalid configuration
 (`workspace_configuration_invalid`), a foreign Organization
 (`hosted_organization_mismatch`), or an undeclared Team
 (`hosted_team_not_declared`) blocks the install before any repository read and
@@ -300,8 +320,9 @@ Organization. The Agent first runs `lazurio install --json` and, when
 troubleshooting, also `lazurio doctor --tool-updates --json`. Install Core
 distinguishes a missing tool from the `*_not_on_path` state; the exact
 supported Bun version continues to be owned by `package.json#packageManager`.
-The supported Node range is owned solely by
-`lazurio/package.json#engines.node`; currently it is `>=22.12.0`. For a new
+The supported Node range is owned solely by `tools.node.minimum` in
+`lazurio/toolchain.json` (`engines.node` in `lazurio/package.json` is the
+same value for npm); currently it is `>=22.12.0`. For a new
 Machine, after explicit consent, use the current
 [official Node.js LTS](https://nodejs.org/en/download), not a custom latest
 resolver or an unknown registry package. Both Install Core and Doctor run
@@ -312,18 +333,18 @@ materialization.
 
 The short prompt above is deliberately end to end: the Task Agent runs the
 CLI, installers, `PATH` changes, and verification through its background tools
-and does not hand commands to the person for manual execution. Terminal and
+and does not hand commands to the user for manual execution. Terminal and
 PowerShell are not opened as user-facing windows. Native GitHub browser
 authorization, UAC, a password, or another system consent remain valid human
 steps because they approve a personal or privileged operation; the Agent
 invokes them and explains them in plain language beforehand.
 
 If a particular agent harness cannot start the required process without a
-visible console, the Agent does not shift shell work to the person and does
+visible console, the Agent does not shift shell work to the user and does
 not present the installation as complete. It returns the exact platform
 blocker so the installation surface can be fixed. The Agent performs the full
 Codex relaunch after a persistent `PATH` change when the harness can do so
-safely; otherwise the only fallback requested from the person is to close and
+safely; otherwise the only fallback requested from the user is to close and
 reopen the Codex graphical application, never Terminal or PowerShell.
 
 Bun is not ready merely because `bun --version` returns the exact version.
@@ -365,7 +386,7 @@ This step writes nothing to the registry or the shell profile and does not use
 a manually located versioned package directory. It allows the installation
 session to continue, but it is not the final proof. After the currently active
 atomic operation finishes, the Agent records the exact resume point in the
-chat and the Principal fully closes every Codex window and starts Codex again.
+chat and the user fully closes every Codex window and starts Codex again.
 Only a new clean process from the relaunched Codex may prove that the same
 commands are available without this snippet. A new terminal started by the old
 Codex still inherits its environment snapshot and is not sufficient. Their
@@ -388,9 +409,9 @@ installation when the selected command fails. The absolute path is diagnostic,
 not proof of package provenance or safety.
 
 Git requires at least 2.31.0 (absolute rev-parse paths) and GitHub CLI 2.57.0
-(active-account checks). Their canonical contract lives in
-`lazurio/core/toolchain-lib.mjs`. The Node minimum belongs to
-`lazurio/package.json#engines.node`; Bun remains exactly pinned through
+(active-account checks). Their minimums live in `lazurio/toolchain.json`
+(`tools.git`, `tools.gh`), read by `lazurio/core/toolchain-lib.mjs`. The Node
+minimum lives there too (`tools.node.minimum`); Bun remains exactly pinned through
 `lazurio/package.json#packageManager`. Codex must report a recognizable stable
 CLI version; Lazurio currently consumes no feature requiring a newer numeric
 minimum. A newer upstream release is a separate advisory in
@@ -440,7 +461,7 @@ Use the current official stable release, not a preview or a version copied
 verbatim from a manual. Before execution, a scoped installation or update
 mandate for Codex and the relevant `PATH` layer must apply. Do not request an
 already granted mandate again; if it is missing, first prepare the exact
-remediation and request the Principal's consent. Neither Doctor nor
+remediation and request the user's consent. Neither Doctor nor
 `lazurio update` ever executes this command. `lazurio install` remains a
 machine-gate report, not an installer for the external toolchain.
 
@@ -532,6 +553,39 @@ an exact installation report and requests consent. User consent is not treated
 as Machine consent, and a temporary absolute path is not an acceptable bypass
 of the gate.
 
+### Codex: the question tool
+
+The Agent asks the user through the harness question tool (decision 0211).
+Codex offers it as `request_user_input` in Default mode only with the feature
+`default_mode_request_user_input` turned on. In Codex 0.163.0 the feature is
+at stage "under development" and off by default. It is turned on per Machine
+in the user-level `~/.codex/config.toml`, which Codex CLI and Codex Desktop
+share. Turn it on with the official command, which keeps the rest of the file:
+
+```sh
+codex features enable default_mode_request_user_input
+```
+
+The result in `~/.codex/config.toml` is this entry:
+
+```toml
+[features]
+default_mode_request_user_input = true
+```
+
+This changes the Codex settings of the Machine, so make it with the
+user's consent; do not rewrite the whole file. Verify it with
+`codex features list`, where the `default_mode_request_user_input` row shows
+`true`. It takes effect after Codex starts again. Codex shows a warning that
+an under-development feature is on; that is expected.
+
+Claude Code offers `AskUserQuestion` by default and nothing needs turning on.
+Hermes `clarify` renders the options as buttons in Telegram. The Lazurio fork
+of T3 Code will turn the feature on for its own Codex threads in Environments
+through a separate change that is still being prepared; do not rely on it
+until that change is deployed. Where no question tool exists, the text
+fallback from decision 0211 applies.
+
 ## GitHub login is not Git transport
 
 `gh auth status` proves the API login, not Git's ability to read a private SSH
@@ -562,7 +616,7 @@ user-facing code is intended to be entered in the browser and expires by
 design. It does not copy it into the clipboard, an issue, a repository, or a
 durable diagnostic log. It never reveals the internal OAuth `device_code`,
 access token, or private key. After opening the authorization page, it clearly
-tells the Principal the single pending human step. After completion, it
+tells the user the single pending human step. After completion, it
 verifies in the same session:
 
 ```sh
@@ -580,7 +634,7 @@ First verify the existing key and its binding to the correct GitHub account.
 Use a standalone `gh ssh-key add` only as a repair of an already signed-in
 account, not as a second default onboarding flow. Creating a new SSH key and
 uploading it is an access change, and the Agent may do it only with the
-Principal's explicit consent for this machine and account; it never prints the
+user's explicit consent for this machine and account; it never prints the
 private key or places it in the repository. It then repeats the exact
 `git ls-remote`, not the whole login.
 
@@ -606,9 +660,9 @@ explicitly:
   contains explicit permission for this exact access change;
 - after login or key repair, always verify the exact root using
   `git ls-remote`, and only then run
-  `lazurio organization install <github-login> --role builder`.
+  `lazurio organization install <github-login> --role module-contributor`.
 
-If the Principal wants to authorize the SSH bootstrap without further
+If the user wants to authorize the SSH bootstrap without further
 interruption, the prompt should say: "If no usable SSH key exists for this
 account, you have permission to create a new ed25519 key on this Machine,
 upload only its public part via `gh ssh-key add` to the GitHub account just
@@ -618,8 +672,8 @@ or copy it outside this Machine's standard SSH custody."
 ## Convergent procedure
 
 ```sh
-lazurio organization install <github-login> --role builder --json
-lazurio organization install <github-login> --role builder --json
+lazurio organization install <github-login> --role module-contributor --json
+lazurio organization install <github-login> --role module-contributor --json
 lazurio doctor
 ```
 
@@ -632,7 +686,7 @@ the same time:
    or `incomplete`; a missing or unreadable version of the mandatory Git,
    GitHub CLI, Node.js, or Codex is not a warning but an incomplete
    installation;
-3. `lazurio organization install <github-login> --role builder --json` is
+3. `lazurio organization install <github-login> --role module-contributor --json` is
    `current` or safely `updated`, `access.status` is `ready`, and the exact
    SSH root probe passed;
 4. the final `lazurio doctor` is green, including all declared subordinate
@@ -642,57 +696,58 @@ the same time:
 
 The Organization manifest declares `default_access` and `required_roles` for
 every slot. A slot with `default_access: restricted` (or `private`) is
-**restricted** — Admin-only scope. The classification is read only from this
+**restricted** — scope for the Organization Admin only. The classification is read only from this
 declaration, never from a name or path (`infra` is not restricted because of
 its name). `expected`, `optional`, and `role_based` are ordinary slots: Sync
 attempts them and a missing GitHub grant is reported truthfully as
 `materialization_source_unavailable`. An unknown mode or malformed
 `required_roles` is the fail-safe `access_classification_unknown`: nothing is
-cloned, nothing is read from GitHub, and the Organization owner fixes the
+cloned, nothing is read from GitHub, and the Organization Owner fixes the
 manifest.
 
 The three paths differ only in what they do with an **absent** restricted slot:
 
 ```sh
 lazurio organization install <github-login> --json
-lazurio organization install <github-login> --role steward --json
-lazurio organization install <github-login> --role builder --json
+lazurio organization install <github-login> --role module-maintainer --json
+lazurio organization install <github-login> --role module-contributor --json
 ```
 
-- **Without `--role`** the installation is an explicit Admin operation
-  (`scope.restricted_slots: "include"`): an absent restricted slot is
-  materialized like an ordinary one.
-- **`--role steward` and `--role builder`**
+- **Without `--role`** the installation is an explicit Organization Admin
+  operation (`scope.restricted_slots: "include"`): an absent restricted slot
+  is materialized like an ordinary one.
+- **`--role module-maintainer` and `--role module-contributor`**
   (`scope.restricted_slots: "exclude"`) materialize only ordinary slots and
   their descendants, including supported active `repository_db_mount` slots at
   `mission-control/db` or `workspace/<module>/db`; deprecated
-  `modules/<module>/db` is not materialized. The restricted slot and every slot below it end up in the result as `current`
-  with reason `excluded_by_role_scope`: no `git clone`, `fetch`, `ls-remote`, or `gh api`
+  `modules/<module>/db` is not materialized. The restricted slot and every
+  slot below it end up in the result as `current` with reason
+  `excluded_by_role_scope`: no `git clone`, `fetch`, `ls-remote`, or `gh api`
   runs over them. This state is intentional and distinct from a missing grant
   (`materialization_source_unavailable`, `next_action.kind: github_access`).
-  Before cloning, the Steward gate verifies read-only the signed-in account's
-  effective WRITE on the Organization root and the ordinary slots whose
-  `required_roles` are empty, `*`, or name `steward`; a blocked gate returns
-  `steward_access_not_ready` and materializes nothing.
+  Before cloning, the gate for `--role module-maintainer` verifies read-only
+  the signed-in account's effective WRITE on the Organization root and the
+  ordinary slots whose `required_roles` are empty, `*`, or name `steward`; a
+  blocked gate returns `steward_access_not_ready` and materializes nothing.
 - **Generic `lazurio update`** (`restricted_slot_policy: "defer"`) never
   auto-clones an absent restricted slot and returns `current` with reason
   `restricted_not_materialized`. Already mounted restricted checkouts keep
-  updating like any other. A partial Steward installation therefore stays
+  updating like any other. A partial installation by role therefore stays
   stable across further Sync runs; the only path to a restricted slot is the
-  explicit Admin install above.
+  explicit Organization Admin install above.
 - **Doctor** reports an intentionally absent restricted slot as advisory
   `restricted_not_materialized` (severity `neutral`) with guidance towards the
-  explicit Admin install. A missing required application (`expected`) or the
+  explicit Organization Admin install. A missing required application (`expected`) or the
   required data mount remains a required `fail`; a malformed declaration is
   the blocking `access_classification_unknown`.
 
-After the installation, the Steward Agent reports separately: applications
+After the installation, the Module Maintainer's Agent reports separately: applications
 ready, the data mount `repository_db_current`/`repository_db_materialized`,
 and the list of `excluded_by_role_scope` slots; an excluded restricted slot is
 never presented as an access blocker nor resolved by requesting a grant.
 
 Every recommended warning has an explicit disposition in the handoff: fixed,
-knowingly accepted by the Principal, or blocked by missing authority. A
+knowingly accepted by the user, or blocked by missing authority. A
 required finding is never merely "acknowledged". After a change to the
 persistent PATH, the Agent starts a new clean process; on Windows, an open
 Explorer, Start menu, or terminal with the old environment snapshot is not
@@ -715,14 +770,37 @@ drift. The diagnostic lane does not overwrite any content or symlink/junction
 by guesswork; it returns every conflict to the Agent for a safe fix in the
 owning repo.
 
+The same boundary applies to Organization App dependencies. Bun's hoisted
+linker materializes an Organization-local `file:` package through a copy path
+that ends with `EPERM: failed copying files from cache to destination` under a
+standard non-elevated account without Developer Mode, regardless of
+`--backend`; an elevated terminal masks it but is not a supported consumer.
+Launchpad, Doctor and update therefore run
+`bun install --frozen-lockfile --linker=isolated` on Windows: Bun hardlinks the
+exact target into `node_modules/.bun` and exposes a junction in `node_modules`,
+which requires no privilege and no Developer Mode. The command runs under the
+Bun the App pins in `package.json#packageManager`, and an App without an exact
+pin under the user's Bun as before (decision 0171, addendum of 2026-10-24); Bun
+knows `--linker` since version 1.2.19, so every version from
+the minimum in `lazurio/toolchain.json` supports it. The lockfile stays
+byte-identical, Lazurio accepts only a store whose every file is the same
+filesystem object as the file of the declared target, and the layout is
+pnpm-like without hoisting of transitive packages. The Agent does not work
+around this state by running Codex "as administrator", enabling Developer Mode,
+or copying the package into `node_modules` by hand.
+
 The CLI neither selects the Root nor stores it as additional configuration. A
 production installation always uses `~/Lazurio` on macOS/Linux and
-`%USERPROFILE%\\Lazurio` on Windows. This gives both people and Agents one
+`%USERPROFILE%\\Lazurio` on Windows. This gives both users and Agents one
 predictable path, and the absolute path simultaneously carries the Machine's
-user. This operation therefore does not accept `--root`.
+OS account. This operation therefore does not accept `--root`.
 
-The first run materializes the exact Organization root into
-`organizations/<CanonicalLogin>_GEN3` and, via the regular update reconciler,
+The first run materializes the exact Organization root into a folder named
+after the root repo, `organizations/<CanonicalLogin>_GEN4` or
+`organizations/<CanonicalLogin>_GEN3`. An existing folder of the same login
+with the other suffix stays: an Environment may keep `organizations/X_GEN3`
+with its origin already on `X_GEN4` until the folder is renamed (decision
+N2). Two folders for one Organization stop the install. Then, via the regular update reconciler,
 adds the available declared Modules. The same explicit installer can then
 atomically add an active `repository_db_mount` only at root-space
 `mission-control/db` or canonical `workspace/<module>/db`, always under exactly

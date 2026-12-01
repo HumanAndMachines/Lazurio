@@ -184,12 +184,10 @@ function personalConfig(username) {
         mount_strategy: "doctor-managed-nested-repo",
       },
       runtime: {
-        github_repo: "HumanAndMachines/Lazurio",
-        deployment_target: "owner-dedicated-personalspace-vps",
-        local_execution: "forbidden",
+        deployment_target: "owner-personal-environment",
       },
       hermes: {
-        software_repo: "NousResearch/hermes-agent",
+        software_repo: "Lazurio/hermes-agent",
         profile_format: "hermes-profile-distribution",
         profile_path: "buddy",
       },
@@ -369,7 +367,7 @@ test("personalspaceDoctorCheck je metadata-only a nikdy neobsahuje obsah zápis�
   expect(["ok", "warn", "fail", "not_applicable", "blocked"]).toContain(check.status);
   // Detaily nesou jen počty/validitu/gbrain mode, ne obsah.
   expect(JSON.stringify(check)).not.toContain("soukromá poznámka");
-  expect(check.details.join(" ")).toContain("Principálův");
+  expect(check.details.join(" ")).toContain("prostor uživatele");
   expect(check.details.join(" ")).toContain("gbrain repo živě ověřeno private");
 });
 

@@ -14,37 +14,39 @@ metadata:
 
 ## Overview
 
-Admin PR Sweep je práce **Organization Admina** napříč všemi GitHub
+Admin PR Sweep je práce **Admina Organizace** napříč všemi GitHub
 Organizacemi, kde jeho účet drží admin práva. Cíl: každý otevřený PR od jiného
 autora dostat do koncového stavu — merged, closed jako nahrazený, nebo
-předaný jmenovanému ownerovi s konkrétní next action. Task Agent tvoří Drafty
-a provádí Publikaci (merge/close) jen na explicitní pokyn Operátora platný
-v aktuálním threadu.
+předaný jmenovanému ownerovi s konkrétní next action. Task Agent opravuje
+a připravuje pull requesty a Publikaci (merge/close) provádí jen na explicitní
+pokyn uživatele platný v aktuálním threadu.
 
-Liší se od nočního Steward sweepu, který běží pro právě jednu Organizaci
-pod Steward seatem a Steward autoritou. Admin sweep je interaktivní,
-cross-Organization, a používá živá admin práva Operátora — včetně bypassu
-tam, kde ho ruleset dovolí a kde je to zdůvodněné.
+Liší se od nočního sweepu persony Organizace (Steward sweep), který běží pro
+právě jednu Organizaci pod účtem persony a v jejích grantech. Admin sweep je
+interaktivní, cross-Organization, a používá živá admin práva uživatele —
+včetně bypassu tam, kde ho ruleset dovolí a kde je to zdůvodněné.
 
 ## Kdy použít
 
-- Operátor (Admin) chce přehled cizích PR napříč Organizacemi a jejich
+- Uživatel (Admin Organizace) chce přehled cizích PR napříč Organizacemi a jejich
   dotažení „na main“.
-- Fronta obsahuje PR od Kolegů, AI Kolegů, botů i klientských Organizací.
+- Fronta obsahuje PR od Kolegů, botů i klientských Organizací.
 
-Nepoužívej pro vlastní PR Operátora (ty si řeší sám), pro Release, ani jako
-náhradu review v jedné Organizaci se Steward seatem.
+Nepoužívej pro vlastní PR uživatele (ty si řeší sám), pro Release, ani jako
+náhradu review personou jedné Organizace.
 
 ## Předpoklady
 
-- `gh auth status` je přihlášený účet Operátora; `gh api user --jq .login`
+- `gh auth status` je přihlášený účet uživatele; `gh api user --jq .login`
   vrací jeho login — filtr „cizí PR“ se odvozuje od něj.
 - Primární Lazurio checkout prošel `lazurio update` a `bun run doctor:task`.
-- Explicitní mandát Operátora k Publikaci pro celý sweep (merge, close,
+- Explicitní mandát uživatele k Publikaci pro celý sweep (merge, close,
   force-push s lease do cizích PR branchí, komentáře a assignee).
-- Operátor před startem rozhodl sporné skupiny: legacy repa (např. staré
-  dependabot fronty), cizí Drafty, productionspace repa s vlastním branch
-  modelem, Windows testovací Mašina.
+- Uživatel před startem rozhodl sporné skupiny: legacy repa (např. staré
+  dependabot fronty), cizí GitHub Draft PR, productionspace repa s vlastním
+  branch modelem, Windows testovací Mašina.
+- Chybí-li mandát nebo některé z těchto rozhodnutí, polož je před startem
+  nástrojem na otázky (decision 0211).
 
 ## Postup
 
@@ -64,7 +66,7 @@ reviewDecision,mergeable,mergeStateStatus,statusCheckRollup,isDraft`.
 
 ### 2. Ledger a pořadí
 
-Založ lokální ledger (gitignored, např. `drafts/pr-sweep-<datum>-ledger.md`)
+Založ lokální ledger mimo Git (např. `~/Documents/pr-sweep-<datum>/ledger.md`)
 s řádkem na PR: repo#číslo, autor, stav před, verdikt, poznámka. Aktualizuj ho
 po každém PR; je to jediná paměť sweepu při ztrátě kontextu.
 
@@ -98,7 +100,7 @@ konfliktní; závislosti z popisů PR (owner PR před root PR) respektuj.
 | Nahrazeno novější prací na main nebo jiným PR | close s odkazem na náhradu |
 | Repo archivované/deprecated | unarchive → close s komentářem → re-archive |
 | Fork Organizace mění sdílenou implementaci | upstream-first: nechat otevřené, next action = PR do template |
-| Rescue/WIP Draft s citlivými firemními daty | nechat otevřené, komentář + assignee owner |
+| Rescue/WIP Draft PR s citlivými firemními daty | nechat otevřené, komentář + assignee owner |
 | Blokované externí závislostí (nepublikovaný producer, chybějící tooling) | nechat otevřené, jmenovat ownera a přesnou next action |
 
 Nesouladné s hodnotami Lazuria (druhý ACL, paralelní mechanismus, duplicitní
@@ -124,7 +126,7 @@ autorita) zavři s vysvětlením, ne s mlčením.
 - Strict status checks: po merge jiného PR je branch BEHIND — `gh pr
   update-branch` a počkat na CI.
 - Ruleset „approval od někoho jiného než posledního pushera“: po vlastním
-  rebase nemůžeš schválit; předej review Stewardovi (`--add-reviewer
+  rebase nemůžeš schválit; předej review Správci modulu (`--add-reviewer
   --add-assignee` + komentář).
 - `--admin` bypass použij jen pro známou environmentální CI baseline
   (stejná chyba na main/ostatních PR), a důvod napiš do review.
@@ -137,7 +139,7 @@ autorita) zavři s vysvětlením, ne s mlčením.
 - Smaž scratch clones a `.worktrees/sweep/`.
 - V primárním checkoutu `lazurio update` a `bun run doctor:task`; ověř, že
   primary je na `main` bez lokálních změn.
-- Handoff Operátorovi: tabulka merged / closed / open-with-owner, stale
+- Handoff uživateli: tabulka merged / closed / open-with-owner, stale
   worktrees z dřívějších relací, doporučené navazující kroky.
 
 ## Ověření

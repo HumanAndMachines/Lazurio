@@ -7,6 +7,7 @@ import {
   githubRepositoryCoordinate,
   normalizeOrganizationSlotPath,
   organizationRepositorySlotCollectionConflicts,
+  organizationSlotDeclaresHomeOrganization,
   organizationSlotRepositoryAliasIssues,
   organizationSlotRepositoryBranch,
   organizationSlotRepositoryRemote,
@@ -37,6 +38,7 @@ import {
   MODULE_MOUNT_CONTAINERS,
   organizationModuleDeclarationClaims,
 } from "./module-location-candidates-lib.mjs";
+import { stripOrganizationRootGeneration } from "../core/organization-root-repository-lib.mjs";
 
 const REPAIR_SCHEMA = "lazurio.module_location_repair.v1";
 const allowedMountContainers = new Set(MODULE_MOUNT_CONTAINERS);
@@ -186,7 +188,10 @@ export async function checkModuleLocationRepair({
   }
 
   const manifestSlots = Array.isArray(organizationResource.repository_inventory)
-    ? organizationResource.repository_inventory.filter((slot) => slot?.slug === moduleSlug)
+    // Relokace patří jen vlastním Modulům hostitele; hostující slot se stejným
+    // slugem (DEV-6694) má identitu <home_organization>/<slug>.
+    ? organizationResource.repository_inventory.filter((slot) =>
+      slot?.slug === moduleSlug && !organizationSlotDeclaresHomeOrganization(slot))
     : [];
   const companySlots = manifestSlots;
   const allManifestSlots = organizationResource.repository_inventory ?? [];
@@ -1245,7 +1250,7 @@ async function findOrganization({ rootPath, organizationSlug }) {
     if (resolution.state === "missing") continue;
     const matchesRequestedMount = resolution.resource?.organization?.slug === organizationSlug
       || entry.name === organizationSlug
-      || entry.name === `${organizationSlug}_GEN3`;
+      || stripOrganizationRootGeneration(entry.name) === organizationSlug;
     if (!matchesRequestedMount) continue;
     if (
       !["legacy", "transition"].includes(resolution.state)

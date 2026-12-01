@@ -8,10 +8,12 @@ import {
   MODULE_STANDARD_CHECKS,
   bunEnvFileFindings,
   bunInvocations,
+  developmentServerFindings,
   devScriptFindings,
   evaluateModuleStandard,
   legacyRuntimeReads,
   transpiledSource,
+  workflowMinutesFindings,
 } from "./module-standard-lib.mjs";
 import { readRequiredBunVersion } from "./core/toolchain-lib.mjs";
 import { validateAgainstSchema } from "./runtime/json-schema-mini.mjs";
@@ -34,7 +36,7 @@ test("a conformant Module is current with exactly the thirteen passing checks", 
   expect(report.standard.checks.map((check) => check.id)).toEqual(MODULE_STANDARD_CHECKS.map((check) => check.id));
   expect(report.standard.checks.map((check) => check.id)).toEqual([
     "MS-01", "MS-02", "MS-03", "MS-04", "MS-05", "MS-06", "MS-07",
-    "MS-08", "MS-09", "MS-10", "MS-11", "MS-12", "MS-13",
+    "MS-08", "MS-09", "MS-10", "MS-11", "MS-12", "MS-13", "MS-14",
   ]);
   expect(report.standard.checks.every((check) => check.status === "pass")).toBe(true);
   expect(report.standard.checks.every((check) => check.summary.length > 0 && check.action === undefined)).toBe(true);
@@ -46,7 +48,7 @@ test("a conformant Module is current with exactly the thirteen passing checks", 
     process.execPath, "run", cliPath, "module", "setup", fixture.moduleRoot, "--json", "--root", fixture.lazurioRoot,
   ], { cwd: fixture.lazurioRoot, stdout: "pipe", stderr: "pipe" });
   expect(cli.exitCode).toBe(0);
-  expect(JSON.parse(cli.stdout.toString()).standard.checks).toHaveLength(13);
+  expect(JSON.parse(cli.stdout.toString()).standard.checks).toHaveLength(14);
 });
 
 test("MS-01 reports an out-of-pool lease with the lowest free pool port and never moves it", async () => {
@@ -114,33 +116,158 @@ test("MS-01 warns without an Organization pool and fails on overlapping pools or
   ]));
 });
 
-test("MS-02 adds a missing packageManager but only reports wrong versions and lockfile problems", async () => {
+// MS-02 "exact and published" (decision 0171, addendum of 2026-10-24, point
+// 4): each case measures a fixture App against a synthetic toolchain manifest
+// (default and minimum Bun 1.4.2) with an injected registry answer, so no
+// case depends on Lazurio's own Bun or touches the network.
+const ms02Summary = "packageManager je přesná a vydaná verze Bunu a lockfile je commitnutý a čerstvý";
+
+test("MS-02 adds a missing packageManager as the toolchain manifest's default Bun", async () => {
+  const toolchain = bunToolchain({ default: "1.4.4", minimum: "1.4.2" });
   const missing = await conformantFixture({ mutatePackage: (pkg) => { delete pkg.packageManager; } });
-  const applied = await setupModule({ ...missing, apply: true });
+  const registry = registryAnswers({});
+
+  const planned = await setupModule({ ...missing, toolchain, isBunVersionPublished: registry.check });
+  expect(planned).toMatchObject({ status: "actionable", reason: "standard_repairs_ready" });
+  expect(check(planned, "MS-02")).toEqual({
+    id: "MS-02",
+    status: "fail",
+    summary: ms02Summary,
+    details: ["app/v1/package.json: packageManager chybí (očekáváno bun@1.4.4)"],
+    action: "Nastavte packageManager na přesnou vydanou verzi Bunu (výchozí bun@1.4.4) a commitněte čerstvý bun.lock.",
+    repairs: ["app/v1/package.json: doplnit packageManager bun@1.4.4"],
+  });
+
+  const applied = await setupModule({ ...missing, apply: true, toolchain, isBunVersionPublished: registry.check });
   expect(applied.status).toBe("completed");
   const written = await readJson(join(missing.appRoot, "package.json"));
-  expect(written.packageManager).toBe(`bun@${bunVersion}`);
+  expect(written.packageManager).toBe("bun@1.4.4");
   expect(Object.keys(written).indexOf("packageManager")).toBe(Object.keys(written).indexOf("type") + 1);
+  // The default needs no registry lookup, before or after the repair.
+  expect(registry.asked).toEqual([]);
+});
 
-  const wrong = await conformantFixture({ mutatePackage: (pkg) => { pkg.packageManager = "bun@1.0.0"; } });
-  const wrongReport = await setupModule({ ...wrong, apply: true });
-  expect(wrongReport).toMatchObject({ status: "action_required", changes: [] });
-  expect(check(wrongReport, "MS-02").details).toEqual([
-    `app/v1/package.json: packageManager bun@1.0.0 neodpovídá bun@${bunVersion}`,
-  ]);
+test("MS-02 fails a packageManager that is not an exact Bun version and never rewrites it", async () => {
+  for (const packageManager of ["bun@1.4", "bun@^1.4.2", "bun@1.4.3+sha512.abc", "npm@10.0.0"]) {
+    const { report, registry } = await measureBunPin(packageManager, { apply: true });
+    expect(report).toMatchObject({ status: "action_required", changes: [] });
+    expect(check(report, "MS-02")).toMatchObject({
+      status: "fail",
+      summary: ms02Summary,
+      details: [`app/v1/package.json: packageManager ${packageManager} není přesná verze Bunu (bun@x.y.z)`],
+      action: "Nastavte packageManager na přesnou vydanou verzi Bunu (výchozí bun@1.4.2) a commitněte čerstvý bun.lock.",
+    });
+    expect(check(report, "MS-02").repairs).toBeUndefined();
+    expect(registry.asked).toEqual([]);
+  }
+});
 
-  const stale = await conformantFixture({ mutatePackage: (pkg) => { pkg.dependencies.zod = "^4.0.0"; } });
-  expect(check(await setupModule(stale), "MS-02").details).toEqual([
+test("MS-02 passes the default Bun without asking the registry", async () => {
+  const { report, registry } = await measureBunPin("bun@1.4.2");
+  expect(report).toMatchObject({ status: "current", issues: [] });
+  expect(check(report, "MS-02")).toEqual({ id: "MS-02", status: "pass", summary: ms02Summary, details: [] });
+  expect(registry.asked).toEqual([]);
+});
+
+test("MS-02 warns on a published Bun newer than the default", async () => {
+  const { report, registry } = await measureBunPin("bun@1.4.3", { published: { "1.4.3": true } });
+  expect(check(report, "MS-02")).toMatchObject({
+    status: "warn",
+    details: ["app/v1/package.json: verze Bunu 1.4.3 je novější než výchozí 1.4.2; každé Prostředí ji při prvním startu stáhne"],
+  });
+  expect(registry.asked).toEqual(["1.4.3"]);
+});
+
+test("MS-02 warns on a published Bun below the minimum", async () => {
+  const { report, registry } = await measureBunPin("bun@1.4.1", { published: { "1.4.1": true } });
+  expect(check(report, "MS-02")).toMatchObject({
+    status: "warn",
+    details: ["app/v1/package.json: verze Bunu 1.4.1 je pod minimem 1.4.2"],
+  });
+  expect(registry.asked).toEqual(["1.4.1"]);
+});
+
+test("MS-02 fails a Bun version the registry does not know", async () => {
+  const { report, registry } = await measureBunPin("bun@1.4.99", { published: { "1.4.99": false } });
+  expect(check(report, "MS-02")).toMatchObject({
+    status: "fail",
+    details: ["app/v1/package.json: verze Bunu 1.4.99 není vydaná"],
+  });
+  expect(registry.asked).toEqual(["1.4.99"]);
+});
+
+test("MS-02 only warns when the release cannot be verified offline, and never throws", async () => {
+  const offline = await measureBunPin("bun@1.4.3", { published: { "1.4.3": null } });
+  expect(check(offline.report, "MS-02")).toMatchObject({
+    status: "warn",
+    details: [
+      "app/v1/package.json: vydání Bunu 1.4.3 nejde ověřit (offline)",
+      "app/v1/package.json: verze Bunu 1.4.3 je novější než výchozí 1.4.2; každé Prostředí ji při prvním startu stáhne",
+    ],
+  });
+
+  // A check that throws (a broken injected one) counts as unverifiable.
+  const fixture = await conformantFixture({ mutatePackage: (pkg) => { pkg.packageManager = "bun@1.4.3"; } });
+  const report = await setupModule({
+    ...fixture,
+    toolchain: bunToolchain(),
+    isBunVersionPublished: async () => { throw new Error("registry exploded"); },
+  });
+  expect(check(report, "MS-02")).toMatchObject({ status: "warn" });
+  expect(check(report, "MS-02").details[0]).toBe("app/v1/package.json: vydání Bunu 1.4.3 nejde ověřit (offline)");
+});
+
+test("MS-02 treats a Bun version in the runtime cache as published without the network", async () => {
+  const { bunVersionPublished } = await import("./runtime/bun-runtime-lib.mjs");
+  const cacheRoot = await mkdtemp(join(tmpdir(), "lazurio-ms02-cache-"));
+  roots.push(cacheRoot);
+  const system = async () => ({ platform: "linux", arch: "x64", libc: "glibc", avx2: true });
+  await writeText(join(cacheRoot, "1.4.3", "node_modules", "@oven", "bun-linux-x64", "bin", "bun"), "#!/bin/sh\n");
+  const fetches = [];
+  const fixture = await conformantFixture({ mutatePackage: (pkg) => { pkg.packageManager = "bun@1.4.3"; } });
+  const report = await setupModule({
+    ...fixture,
+    toolchain: bunToolchain(),
+    isBunVersionPublished: (version) => bunVersionPublished(version, {
+      cacheRoot,
+      system,
+      fetchFn: async (url) => {
+        fetches.push(String(url));
+        throw new Error("the cached version must not reach the registry");
+      },
+    }),
+  });
+  expect(check(report, "MS-02")).toMatchObject({
+    status: "warn",
+    details: ["app/v1/package.json: verze Bunu 1.4.3 je novější než výchozí 1.4.2; každé Prostředí ji při prvním startu stáhne"],
+  });
+  expect(fetches).toEqual([]);
+});
+
+test("MS-02 lockfile freshness stays a static comparison for any pinned Bun", async () => {
+  const stale = await measureBunPin("bun@1.4.2", { mutatePackage: (pkg) => { pkg.dependencies.zod = "^4.0.0"; } });
+  expect(check(stale.report, "MS-02").details).toEqual([
     "app/v1/package.json: app/v1/bun.lock není čerstvý (dependencies.zod chybí v lockfilu)",
   ]);
+  const staleNewer = await measureBunPin("bun@1.4.3", {
+    published: { "1.4.3": true },
+    mutatePackage: (pkg) => { pkg.dependencies.zod = "^4.0.0"; },
+  });
+  expect(check(staleNewer.report, "MS-02")).toMatchObject({ status: "fail" });
+  expect(check(staleNewer.report, "MS-02").details).toContain(
+    "app/v1/package.json: app/v1/bun.lock není čerstvý (dependencies.zod chybí v lockfilu)",
+  );
 
-  const uncommitted = await conformantFixture({ git: "without-lock" });
-  expect(check(await setupModule(uncommitted), "MS-02").details).toEqual([
+  const uncommitted = await measureBunPin("bun@1.4.2", { git: "without-lock" });
+  expect(check(uncommitted.report, "MS-02").details).toEqual([
     "app/v1/package.json: app/v1/bun.lock není commitnutý",
   ]);
 
-  const notGit = await conformantFixture({ git: false });
-  expect(check(await setupModule(notGit), "MS-02")).toMatchObject({ status: "warn" });
+  const notGit = await measureBunPin("bun@1.4.2", { git: false });
+  expect(check(notGit.report, "MS-02")).toMatchObject({ status: "warn" });
+
+  for (const measured of [stale, uncommitted, notGit]) expect(measured.registry.asked).toEqual([]);
+  expect(staleNewer.registry.asked).toEqual(["1.4.3"]);
 });
 
 test("MS-04 adds the preparation skeleton only when it is unambiguous", async () => {
@@ -289,6 +416,90 @@ test("MS-05 follows the dev script chain in a real Module", async () => {
     },
   });
   expect(check(await setupModule(fixture), "MS-05")).toMatchObject({ status: "fail" });
+});
+
+test("MS-05 knows a development server from a production start (kap. 4.6)", () => {
+  for (const [command, finding] of [
+    ["vite", "vite"],
+    ["vite --host \"$LAZURIO_RUNTIME_LISTENER_APP_HOST\" --strictPort", "vite"],
+    ["bun --no-env-file ./node_modules/vite/bin/vite.js --port \"$LAZURIO_RUNTIME_LISTENER_APP_PORT\"", "vite"],
+    ["astro dev", "astro dev"],
+    ["bun --no-env-file ./node_modules/astro/astro.js dev", "astro dev"],
+    ["bun --no-env-file --hot src/server.ts", "--hot"],
+    ["bun --no-env-file --watch run src/server.ts", "--watch"],
+  ]) {
+    expect(developmentServerFindings(command)).toContain(finding);
+  }
+  for (const command of [
+    "bun --no-env-file run src/server.ts",
+    "bun --no-env-file run src/vite-server.ts",
+    "bun --no-env-file src/vite.ts",
+    "bun --no-env-file run server/astro-pages.ts",
+    "vite preview",
+    "vite build",
+    "astro build",
+  ]) {
+    expect(developmentServerFindings(command)).toEqual([]);
+  }
+});
+
+test("an App with its own server holds its start_script to the start-path checks", async () => {
+  const declare = (start, scripts = {}) => (pkg) => {
+    pkg.scripts = { ...pkg.scripts, ...scripts };
+    pkg.lazurio.runtime.start_script = start;
+  };
+  // The development script that already is the production server.
+  expect((await setupModule(await conformantFixture({ mutatePackage: declare("dev") }))).status).toBe("current");
+  // A separate start script, with a client built by build_script.
+  const client = await conformantFixture({
+    mutatePackage: (pkg) => {
+      declare("start", { start: "bun --no-env-file run src/server.ts", build: "vite build" })(pkg);
+      Object.assign(pkg.lazurio.runtime, { build_script: "build", build_output: "dist" });
+    },
+  });
+  expect((await setupModule(client)).status).toBe("current");
+
+  // A start script that is not a script of the package: the runtime contract
+  // refuses it, and MS-03 names it.
+  const missingFixture = await conformantFixture({ mutatePackage: declare("start") });
+  expect(JSON.stringify((await setupModule(missingFixture)).issues)).toContain("start_script start neexistuje v scripts");
+  const evaluation = await evaluateModuleStandard({
+    moduleRoot: missingFixture.moduleRoot,
+    slotPath: "workspace/portal",
+    manifest: await readJson(join(missingFixture.moduleRoot, "lazurio.module.json")),
+    packages: new Map([["app/v1/package.json", await readJson(join(missingFixture.appRoot, "package.json"))]]),
+    organization: { slug: "Acme", module_port_pool: { start: 24_000, end: 24_099 } },
+    organizations: [{ slug: "Acme", module_port_pool: { start: 24_000, end: 24_099 } }],
+    modules: [],
+  });
+  expect(evaluation.checks.find((item) => item.id === "MS-03")).toMatchObject({
+    status: "fail",
+    details: ["app/v1/package.json: start_script start neexistuje v scripts"],
+  });
+
+  const devServer = await setupModule(await conformantFixture({
+    mutatePackage: declare("start", { start: "bun --no-env-file run serve", serve: "astro dev" }),
+  }));
+  expect(check(devServer, "MS-05").details).toEqual([
+    "app/v1/package.json: start_script start spouští vývojový server (astro dev): astro dev",
+  ]);
+  // The development script itself may stay a development server.
+  expect(check(await setupModule(await conformantFixture({
+    mutatePackage: (pkg) => { pkg.scripts.dev = "astro dev"; },
+  })), "MS-05")).toMatchObject({ status: "pass" });
+
+  const chained = await setupModule(await conformantFixture({
+    mutatePackage: declare("start", { start: "bun run build && bun src/server.ts", build: "vite build" }),
+  }));
+  // The chain of the start script, followed into `build`, as for dev.
+  expect(check(chained, "MS-05").details).toEqual([
+    "app/v1/package.json: start obsahuje &&: bun run build && bun src/server.ts",
+    "app/v1/package.json: start obsahuje build: bun run build && bun src/server.ts",
+    "app/v1/package.json: start obsahuje build: vite build",
+  ]);
+  expect(check(chained, "MS-07").details).toEqual([
+    "app/v1/package.json: start spouští Bun bez --no-env-file: bun run build && bun src/server.ts",
+  ]);
 });
 
 test("MS-06 finds legacy host/port authority in App sources but not in tests", async () => {
@@ -1038,6 +1249,131 @@ test("MS-03 and MS-13 report a missing runtime and missing check/test scripts", 
   ]);
 });
 
+test("MS-14 warns when Windows or macOS runs on push, a schedule or every pull request, and stays quiet for Linux and code pull requests", async () => {
+  const fixture = await conformantFixture();
+  const workflows = join(fixture.moduleRoot, ".github", "workflows");
+  await mkdir(workflows, { recursive: true });
+  await writeFile(join(workflows, "every-change.yml"), [
+    "on:",
+    "  pull_request:",
+    "  push:",
+    "    branches: [main]",
+    "jobs:",
+    "  check:",
+    "    runs-on: ${{ matrix.os }}",
+    "    strategy:",
+    "      matrix:",
+    "        os: [ubuntu-latest, windows-latest]",
+    "    steps:",
+    "      - run: bun test",
+    "",
+  ].join("\n"));
+  await writeFile(join(workflows, "nightly-mac.yml"), [
+    "on:",
+    "  schedule:",
+    "    - cron: '0 3 * * *'",
+    "jobs:",
+    "  mac:",
+    "    runs-on: macos-latest",
+    "    steps:",
+    "      - run: bun test",
+    "",
+  ].join("\n"));
+  await writeFile(join(workflows, "windows-portability.yml"), [
+    "on:",
+    "  pull_request:",
+    "    paths:",
+    "      - \"app/**\"",
+    "  workflow_dispatch:",
+    "jobs:",
+    "  windows:",
+    "    runs-on: windows-latest",
+    "    steps:",
+    "      - run: bun test",
+    "",
+  ].join("\n"));
+  await writeFile(join(workflows, "linux.yml"), [
+    "on: [pull_request, push]",
+    "jobs:",
+    "  check:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - run: bun test",
+    "",
+  ].join("\n"));
+  const evaluation = await evaluateModuleStandard({
+    moduleRoot: fixture.moduleRoot,
+    slotPath: "workspace/portal",
+    manifest: await readJson(join(fixture.moduleRoot, "lazurio.module.json")),
+    packages: new Map([["app/v1/package.json", await readJson(join(fixture.appRoot, "package.json"))]]),
+    organization: { slug: "Acme", module_port_pool: { start: 24_000, end: 24_099 } },
+    organizations: [{ slug: "Acme", module_port_pool: { start: 24_000, end: 24_099 } }],
+    modules: [],
+  });
+  const check = evaluation.checks.find((item) => item.id === "MS-14");
+  expect(check.status).toBe("warn");
+  expect([...check.details].sort()).toEqual([
+    ".github/workflows/every-change.yml: Windows nebo macOS běží pro každý pull_request (chybí pull_request.paths na kód)",
+    ".github/workflows/every-change.yml: Windows nebo macOS běží při push",
+    ".github/workflows/nightly-mac.yml: Windows nebo macOS běží podle plánu (schedule)",
+  ]);
+  expect(check.action).toContain("workflow_dispatch");
+  expect(evaluation.checks.filter((item) => item.id !== "MS-14").every((item) => item.status === "pass")).toBe(true);
+});
+
+test("workflowMinutesFindings reads every trigger shape and refuses unreadable YAML", () => {
+  expect(workflowMinutesFindings("on: push\njobs:\n  a:\n    runs-on: [self-hosted, macos]\n")).toEqual([
+    "Windows nebo macOS běží při push",
+  ]);
+  expect(workflowMinutesFindings("on:\n  pull_request_target:\n    paths-ignore: [docs/**]\njobs:\n  a:\n    runs-on: windows-2022\n")).toEqual([
+    "Windows nebo macOS běží pro každý pull_request_target (chybí pull_request.paths na kód)",
+  ]);
+  expect(workflowMinutesFindings("on: [workflow_dispatch, release]\njobs:\n  a:\n    runs-on: windows-latest\n")).toEqual([]);
+  expect(workflowMinutesFindings("on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n")).toEqual([]);
+  expect(workflowMinutesFindings("on: [push\n")).toEqual(["workflow nejde přečíst jako YAML"]);
+});
+
+test("MS-14 reads runners from runs-on and only the matrix keys it names (#664)", () => {
+  // A fixed Linux job whose matrix only names fixtures is not a Windows run.
+  expect(workflowMinutesFindings([
+    "on: [pull_request, push]",
+    "jobs:",
+    "  paths:",
+    "    runs-on: ubuntu-latest",
+    "    strategy:",
+    "      matrix:",
+    "        fixture: [windows-paths, unix-paths]",
+    "",
+  ].join("\n"))).toEqual([]);
+  // A runner named through include entries of the key runs-on references is.
+  expect(workflowMinutesFindings([
+    "on: push",
+    "jobs:",
+    "  build:",
+    "    runs-on: ${{ matrix.platform }}",
+    "    strategy:",
+    "      matrix:",
+    "        fixture: [a]",
+    "        include:",
+    "          - platform: macos-14",
+    "",
+  ].join("\n"))).toEqual(["Windows nebo macOS běží při push"]);
+  // Nested and indexed lookups follow their path, include entries too (#665).
+  const nested = (runsOn, matrix) =>
+    workflowMinutesFindings(["on: [pull_request, push]", "jobs:", "  a:", `    runs-on: ${runsOn}`, "    strategy:", "      matrix:", ...matrix, ""].join("\n"));
+  const both = ["Windows nebo macOS běží pro každý pull_request (chybí pull_request.paths na kód)", "Windows nebo macOS běží při push"];
+  expect(nested("${{ matrix.config.os }}", ["        config: [{os: ubuntu-latest}, {os: windows-latest}]"])).toEqual(both);
+  expect(nested("${{ matrix['os'] }}", ["        os: [ubuntu-latest, windows-latest]"])).toEqual(both);
+  expect(nested("${{ matrix.config.os }}", ["        config: [{os: ubuntu-latest}]", "        include:", "          - config: {os: macos-14}"])).toEqual(both);
+  expect(nested("${{ Matrix.OS }}", ["        os: [windows-latest]"])).toEqual(both);
+  // ...but never into fields the path does not name.
+  expect(nested("${{ matrix.config.os }}", ["        config: [{os: ubuntu-latest, fixture: windows-paths}]"])).toEqual([]);
+  // {group, labels} form.
+  expect(workflowMinutesFindings("on: push\njobs:\n  a:\n    runs-on:\n      group: big\n      labels: [windows-2022]\n")).toEqual([
+    "Windows nebo macOS běží při push",
+  ]);
+});
+
 test("human output lists failing checks and their next step", async () => {
   const fixture = await conformantFixture({ port: 23_502 });
   const cli = Bun.spawnSync([
@@ -1045,7 +1381,7 @@ test("human output lists failing checks and their next step", async () => {
   ], { cwd: fixture.lazurioRoot, stdout: "pipe", stderr: "pipe" });
   expect(cli.exitCode).toBe(2);
   const output = cli.stdout.toString();
-  expect(output).toContain("Lazurio Module Standard: 12/13 pass");
+  expect(output).toContain("Lazurio Module Standard: 13/14 pass");
   expect(output).toContain("MS-01 fail");
   expect(output).toContain("lease main 23502 leží mimo pool 24000-24099; volný port poolu: 24000");
   expect(output).toContain("Další krok: Přepište port leasu v lazurio.module.json na navržený volný port poolu");
@@ -1053,6 +1389,52 @@ test("human output lists failing checks and their next step", async () => {
 
 function check(report, id) {
   return report.standard.checks.find((item) => item.id === id);
+}
+
+// A synthetic lazurio/toolchain.json as readToolchainManifest returns it.
+function bunToolchain({ default: bunDefault = "1.4.2", minimum = "1.4.2" } = {}) {
+  return Object.freeze({
+    schema_version: "lazurio.toolchain.v1",
+    tools: Object.freeze({
+      bun: Object.freeze({ default: bunDefault, minimum }),
+      node: Object.freeze({ minimum: "22.12.0" }),
+      uv: Object.freeze({ default: "0.11.6" }),
+      gh: Object.freeze({ minimum: "2.57.0" }),
+      git: Object.freeze({ minimum: "2.31.0" }),
+    }),
+  });
+}
+
+// The registry as MS-02 asks it: `answers` maps a version to true (200),
+// false (404) or null (offline); any other lookup is a test failure.
+function registryAnswers(answers) {
+  const asked = [];
+  return {
+    asked,
+    check: async (version) => {
+      asked.push(version);
+      if (!Object.hasOwn(answers, version)) throw new Error(`unexpected registry lookup for Bun ${version}`);
+      return answers[version];
+    },
+  };
+}
+
+async function measureBunPin(packageManager, { published = {}, apply = false, mutatePackage = null, git = true } = {}) {
+  const fixture = await conformantFixture({
+    git,
+    mutatePackage: (pkg) => {
+      pkg.packageManager = packageManager;
+      mutatePackage?.(pkg);
+    },
+  });
+  const registry = registryAnswers(published);
+  const report = await setupModule({
+    ...fixture,
+    apply,
+    toolchain: bunToolchain(),
+    isBunVersionPublished: registry.check,
+  });
+  return { report, registry, fixture };
 }
 
 async function conformantFixture({

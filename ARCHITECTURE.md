@@ -2,14 +2,18 @@
 
 > **Cílový přístupový model, 2026-10-06 (0192):**
 > [Účet, zařízení a přístupy k Environmentům](manual/environment-access-model.md)
-> rozlišuje Lazurio uživatele, schválení zařízení Adminem, plný/aplikační
-> přístup a směrové vzdálené operace. Platí i pro týmový Environment bez
-> GitHub identity návštěvníka. GitHub Team dál vymezuje zdrojové schopnosti
-> Environmentu. Níže popsané Team/GitHub vstupní vazby jsou dosavadní
-> implementace k migraci; nejde o okamžitou změnu runtime.
+> rozlišuje Lazurio uživatele, schválení zařízení Adminem Organizace,
+> plný/aplikační přístup a směrové vzdálené operace. Platí i pro týmový
+> Environment bez GitHub identity návštěvníka. GitHub Team dál vymezuje
+> zdrojové schopnosti Environmentu. Níže popsané Team/GitHub vstupní vazby
+> jsou dosavadní implementace k migraci; nejde o okamžitou změnu runtime.
 
 
-> **Buddy target update (2026-09-12).** The current product direction is documented in [the hosted Buddy manual](manual/hosted-buddy-vps.md). Existing pinned dependencies and provisioning mechanics below describe the implemented baseline until a separately verified migration; mandatory Zulip/bridge and VPS-only placement are not requirements for new Buddy product design. This documentation change does not alter runtime behavior.
+> **Buddy v Osobním Prostředí (decision 0210).** Buddy je Hermes Agent, který
+> běží v Osobním Prostředí svého uživatele. Samostatný hostovaný Buddy na
+> dedikované VPS, Resident distribuce Buddyho a Zulip skončily; dosavadní
+> hostované instalace se do své migrace řídí pravidly svého hostu. Pravidla pro
+> agenty drží [manuál Buddyho](manual/buddy.md).
 
 
 Tento dokument je krátká mapa cílového systému. Popisuje jeho hlavní části,
@@ -49,29 +53,33 @@ Lazurio                             distribuce, životní cyklus a koordinace
 
 | Pojem | Význam |
 | --- | --- |
-| **Owner** | Člověk nebo Organizace, která vlastní Mašinu, její data, přístupy a poslední cestu obnovy. |
+| **Owner** | Uživatel nebo Organizace, která vlastní Mašinu, její data, přístupy a poslední cestu obnovy. |
 | **Machine (Mašina)** | Fyzické zařízení, virtuální server nebo providerem izolovaný hostovaný pracovní prostor, který Lazurio chápe jako jednu sdílenou runtime, bezpečnostní a recovery hranici se známým Ownerem. Není to třída hardwaru ani registrovaná identita. |
-| **Resident** | Dlouhodobá digitální identita s kontinuitou, pamětí a mandátem. Buddy a AI Kolega jsou dva profily Residenta. |
+| **Resident** | Dlouhodobá digitální identita s kontinuitou, pamětí a mandátem. Dnes je jí Buddy, který běží v Osobním Prostředí svého uživatele (decision 0210). |
 | **Task Agent** | Dočasná pracovní relace pro konkrétní úkol, například Codex, Claude Code nebo Cursor. V běžné řeči se může zkrátit na „Agent“. |
 | **Organizace** | Jedna firma, jedna GitHub Organization a jedna access hranice. |
-| **Personalspace** | Privátní prostor právě jednoho člověka a jeho případného Buddyho. |
+| **Personalspace** | Privátní prostor právě jednoho uživatele a jeho případného Buddyho. |
 | **Modul** | Verzovaná pracovní schopnost uvnitř Organizace nebo Personalspace. Může, ale nemusí obsahovat spustitelnou aplikaci. |
-| **Lazurio Environment** | Prostředí jedné Mašiny: vybraný profil Mašiny, Lazurio Folder a všechny nástroje a přihlášení, které jsou na Mašině dostupné. Je to prostor, ve kterém pracují Agenti; vlastní ho LazurioPlatform přes `lazurio` CLI a operátor Mašiny. Má jeden ze tří druhů: Osobní, Pracovní (jeden operátor) nebo Pracovní týmové (sdílené Teamem) (decision 0165). Česky se mu směrem k lidem říká Prostředí (decision 0170, dodatek 2026-10-15). |
-| **Remote Environment** | Uživatelský název hostované Mašiny: pracovní VM Organizace na `launchpad.<mašina>.<org>.lazurio.io` v síti Organizace (decision 0146), nebo osobní VM na `launchpad.<login>.lazurio.io` v domovském tailnetu svého Operátora (decisions 0153–0155). Stejný pojem používají Codex a T3 Code; směrem k lidem se neříká „VM“, interní pojem je Mašina (decisions 0160, 0170). Česky hostované Prostředí vlastní jméno nemá; kde je potřeba odlišit ho od místního, popíše se jako „Prostředí na serveru“ (popis umístění, ne název). |
-| **Local Environment (česky Místní Prostředí)** | Uživatelský název tohoto počítače: zařízení, u kterého uživatel právě sedí a které není hostovanou Mašinou. Listener není klasifikátor (hostovaný Launchpad také běží na loopbacku za svou bránou). Osobní laptop nikdy není Remote Environment (decisions 0155, 0160). |
-| **Conglomerate** | Pohled na graf všech Mašin Operátora napříč jeho Organizacemi. Je to diagram a orientace, ne autorita, ACL ani registr; fakta o Mašině zůstávají u jejího Ownera (decision 0144). |
+| **Hostující Modul** | Modul jiné (domovské) Organizace namountovaný jako kontext ve `workspace/<DomovskáOrganizace>_GEN3/<repozitář>` hostitelské Organizace. Manifest hostitele ho deklaruje polem `home_organization`; vlastnictví, granty, pravidla i Publikace zůstávají domovské Organizaci, nic se nekopíruje a hostitel ho nespouští (decision 0221 s dodatkem z 2026-10-31). |
+| **Lazurio Environment** | Prostředí jedné Mašiny: vybraný profil Mašiny, Lazurio Folder a všechny nástroje a přihlášení, které jsou na Mašině dostupné. Je to prostor, ve kterém pracují Agenti; vlastní ho LazurioPlatform přes `lazurio` CLI a uživatel Mašiny. Uživatelům se ukazuje jeden ze čtyř druhů: Osobní, Pracovní (jeden uživatel), Týmové (sdílené Teamem) nebo Prostředí služeb (Služby serveru, jedno na každém serveru Organizace, jen pro její Ownery a Adminy; decision 0209, dodatek z 2026-10-29). Prostředí služeb je cílový druh: dokud ho nenasadí shell Platformy a Dashboard, rozhraní ho ukazuje jako Pracovní; Prostředí s automatizacemi persony je uživatelům Pracovní a vlastní počítač uživatele druh nemá (decisions 0165, 0207 s dodatkem z 2026-10-18). Česky se mu směrem k uživatelům říká Prostředí a o konkrétním se píše s druhem, například „toto Pracovní Prostředí“ (decision 0170, dodatek 2026-10-15). |
+| **Remote Environment** | Uživatelský název hostované Mašiny: pracovní VM Organizace na `launchpad.<mašina>.<org>.lazurio.io` v síti Organizace (decision 0146), nebo osobní VM na `launchpad.<login>.lazurio.io` v domovském tailnetu svého uživatele (decisions 0153–0155). Stejný pojem používají Codex a T3 Code; směrem k uživatelům se neříká „VM“, interní pojem je Mašina (decisions 0160, 0170). Česky hostované Prostředí vlastní jméno nemá; kde je potřeba odlišit ho od místního, popíše se jako „Prostředí na serveru“ (popis umístění, ne název). |
+| **Local Environment (česky „váš počítač“)** | Technický pojem pro tento počítač: zařízení, u kterého uživatel právě sedí a které není hostovanou Mašinou. Uživatelům se neukazuje jako druh Prostředí; je to „váš počítač“ (decision 0207, dodatek z 2026-10-18). Listener není klasifikátor (hostovaný Launchpad také běží na loopbacku za svou bránou). Osobní laptop nikdy není Remote Environment (decisions 0155, 0160). |
+| **Conglomerate** | Pohled na graf všech Mašin uživatele napříč jeho Organizacemi. Je to diagram a orientace, ne autorita, ACL ani registr; fakta o Mašině zůstávají u jejího Ownera (decision 0144). |
 | **Conglomerate Host** | Mašina, která pro jeden Conglomerate provozuje Headscale a pro každou jeho Organizaci vlastní Lazurio Vaultwarden (decision 0203). Nehostuje checkouty ani Workspace Moduly Organizací. |
-| **`lazurio.machine.json`** | Identita Mašiny zapsaná při jejím zprovoznění: `machine_id`, Owner, Organizace, profil, custody repozitář a vyšší provider/operator hranice. Zdroj pro každou operaci, která má pojmenovat Mašinu, jejího Ownera a vyšší hranici. |
+| **`lazurio.machine.json`** | Identita Mašiny zapsaná při jejím zprovoznění: `machine_id`, Owner, Organizace, profil, custody repozitář a vyšší provider/operator hranice. U volného Prostředí (0216) doplní osobu až přidělení. Zdroj pro každou operaci, která má pojmenovat Mašinu, jejího Ownera a vyšší hranici. |
 
-**Operátor** je ten, kdo Environment ovládá, a tím ovládá i Agenty, které v
-něm spouští. Agenti jednají za něj a v jeho živých právech; Operátor dává
-pokyn k Publikaci a má poslední slovo. Operátorem je vždy člověk: na osobním
-Environmentu jeho Owner, na pracovním Remote Environmentu ten, komu ho
+**Uživatel** je člověk, pro kterého a se kterým Agenti pracují: ten, kdo
+Environment ovládá, a tím ovládá i Agenty, které v něm spouští. Agenti jednají
+za něj a v jeho živých právech; uživatel dává pokyn k Publikaci a má poslední
+slovo. Uživatelem je vždy člověk: na osobním Environmentu jeho Owner, na
+pracovním Remote Environmentu Přidělený uživatel, tedy ten, komu ho
 Organizace přiřadila, na týmovém Remote Environmentu právě připojený člen
-Teamu a na Automatizovaném Environmentu odpovědný Owner nebo Admin
-Organizace (decision 0175). Ve sdíleném Hosted Team Workspace je Ownerem
-Organizace a jednotliví Operátoři jsou jeho oprávnění uživatelé; používáním
-Mašiny její vlastnictví ani org-wide pravomoci nezískávají. V Organizaci
+Teamu a na Environmentu Henry odpovědný Vlastník Organizace nebo Admin
+Organizace (decision 0175 s dodatkem z 2026-10-21; starší záznamy mu říkají
+Operátor). Není to role v Organizaci ani Uživatel aplikace (role podle
+decision 0234). Ve sdíleném Hosted Team Workspace je Ownerem Organizace a
+jednotliví uživatelé ho používají s oprávněním; používáním Mašiny její
+vlastnictví ani org-wide pravomoci nezískávají. V Organizaci
 rozhodují jejich skutečná oprávnění u poskytovatelů, ne textový název role.
 Provozovatel hostingu (Lazurio Machines), který Remote Environment dodává, je
 jiná role.
@@ -80,9 +88,9 @@ Machines a LazurioPlatform se potkávají na handoveru jedné Mašiny (decision
 0144): Machines dodají Mašinu online se systémem, sítí, SSH a sudo,
 `lazurio.machine.json`, vstupem přes společnou Auth bránu a nainstalovaným
 releasem LazurioPlatform; od té chvíle vlastní Lazurio Environment uvnitř
-LazurioPlatform a operátor Mašiny. Pin provozovatele pro release
+LazurioPlatform a uživatel Mašiny. Pin provozovatele pro release
 LazurioPlatform je minimum: rollout Lazurio doinstaluje nebo opraví a Mašinu
-pod pinem zvedne, verzi nikdy nesníží; vyšší verzi si operátor aktualizuje sám
+pod pinem zvedne, verzi nikdy nesníží; vyšší verzi si uživatel aktualizuje sám
 přes `lazurio update` bez rolloutu (decision 0161, dodatek 2026-09-28).
 Machines v cílovém kontraktu neudržují vlastní workspace resident ani
 artefakty. Současný workspace-VM installer je výslovný migrační stav, nikoli
@@ -95,8 +103,9 @@ prázdného startupu a odpovědností drží
 ### 1. Jedna Mašina je jedna bezpečnostní hranice
 
 Mašinu určuje společný podporovaný rozsah dopadu, lokální runtime stav a cesta
-obnovy, ne počet fyzických serverů. Lokální workstation, dedikovaný Buddy VPS
-a celý Hosted Team Workspace proto mohou být třemi konkrétními druhy Mašiny.
+obnovy, ne počet fyzických serverů. Lokální workstation, osobní hostovaná
+Mašina a celý Hosted Team Workspace proto mohou být třemi konkrétními druhy
+Mašiny.
 Samotný proces, Modul, aplikace, worktree, browser, Unixový účet nebo libovolný
 kontejner Mašinou nejsou.
 
@@ -113,17 +122,18 @@ rovnocenně silnou infrastrukturní izolaci.
 
 Hranice mohou být vrstevnaté. Organization Host může být providerovou Mašinou
 a současně hostit několik Mašin typu Hosted Team Workspace na tenantní vrstvě.
-Pro Buildera a Agenta je nejbližší hranicí jeho Team Workspace; root nebo
-srovnatelná autorita hostu ale zůstává vyšší doménou kompromitace a obnovy a
-může ovlivnit všechny Workspaces na hostu. Izolace sourozeneckých Teamů proto
-není tvrzením, že jsou izolované od oprávněného host operatora nebo provideru.
+Pro Přispěvatele modulu a Agenta je nejbližší hranicí jeho Team Workspace;
+root nebo srovnatelná autorita hostu ale zůstává vyšší doménou kompromitace a
+obnovy a může ovlivnit všechny Workspaces na hostu. Izolace sourozeneckých
+Teamů proto není tvrzením, že jsou izolované od oprávněného host operatora
+nebo provideru.
 
 V komunikaci vždy používej konkrétní druh hranice: například „lokální Mašina
-Kolegy“, „Buddy VPS“, „Hosted Team Workspace Mašina“ nebo „Organization Host
-Mašina“. „Team Machine“ je nanejvýš hovorová zkratka pro Hosted Team Workspace,
-ne další systémový objekt. Lazurio pro Mašiny nezavádí centrální registr ani
-vlastní IAM; konkrétní hranici dokazují její podporovaný profil a
-infrastruktura daného Ownera a provideru. Jediný lokální popis identity je
+Kolegy“, „osobní hostovaná Mašina“, „Hosted Team Workspace Mašina“ nebo
+„Organization Host Mašina“. „Team Machine“ je nanejvýš hovorová zkratka pro
+Hosted Team Workspace, ne další systémový objekt. Lazurio pro Mašiny nezavádí
+centrální registr ani vlastní IAM; konkrétní hranici dokazují její
+podporovaný profil a infrastruktura daného Ownera a provideru. Jediný lokální popis identity je
 `lazurio.machine.json` (decision 0144): owner-bound soubor zapsaný při
 handoveru z desired state v Deployment Repu Ownera, který uvnitř Mašiny jen
 jmenuje Mašinu, Ownera a vyšší hranici. Není to registr, manifest s
@@ -151,8 +161,9 @@ provider gate nepředstírá.
 
 Resident má dlouhodobý vztah, paměť a mandát. Agent dostane konkrétní úkol,
 pracuje v ohraničené relaci a odevzdá atribuovaný výsledek. Resident může práci
-Agentovi delegovat a Agent se může Residenta poradit; jejich identity se tím
-neslučují.
+Agentovi delegovat; jejich identity se tím neslučují. Buddy svou vlastní práci
+deleguje botům MausBotu a agenti ve vláknech T3 Code ho sami neoslovují
+(dodatek 0210 z 2026-10-20 noc).
 
 ### 4. Lazurio není povinný prostředník
 
@@ -165,43 +176,60 @@ Plný Resident musí po dočasném odpojení Lazuria dál komunikovat se svým
 Ownerem, používat lokální paměť a nástroje a pracovat s již udělenými
 přístupy u poskytovatelů.
 
-## Buddy a AI Kolega
+## Buddy a Prostředí Henry
 
-Hard pravidlo Lazuria: jeden Operátor má právě jednu vlastní hostovanou osobní Mašinu. Buddy je rezident přímo na téže osobní Mašině a funguje v jejím rámci; žádný vedlejší osobní Buddy host ani výjimka ze singletonu. Další hostované Mašiny vyžadují Organizaci. Organizace může vlastnit více oprávněných Mašin i pro stejného Operátora; GitHub určuje oprávnění. Více fyzických klientských zařízení, migrace nebo záloha nejsou druhé nezávislé hostované osobní prostředí. Osobní URL je `<app>.<personal-dns-slug>.lazurio.io`; organizační URL `<app>.<machine>.<github-org-login>.lazurio.io`. Kanonický zápis je lowercase, hostname case-insensitive; tím nevzniká nový grant ani runtime změna. Autoritou jsou [root rozhodnutí 0153/0154](manual/decision-register.md).
+Hard pravidlo Lazuria: jeden uživatel má právě jednu vlastní hostovanou osobní Mašinu, své Osobní Prostředí. Buddy běží přímo v ní a funguje v jejím rámci (decision 0210); žádný vedlejší osobní Buddy host ani výjimka ze singletonu. Další hostované Mašiny vyžadují Organizaci. Organizace může vlastnit více oprávněných Mašin i pro stejného uživatele; GitHub určuje oprávnění. Více fyzických klientských zařízení, migrace nebo záloha nejsou druhé nezávislé hostované osobní prostředí. Osobní URL je `<app>.<personal-dns-slug>.lazurio.io`; organizační URL `<app>.<machine>.<github-org-login>.lazurio.io`. Kanonický zápis je lowercase, hostname case-insensitive; tím nevzniká nový grant ani runtime změna. Autoritou jsou [root rozhodnutí 0153/0154](manual/decision-register.md).
 
-Buddy a AI Kolega používají stejný technický základ. Liší se vlastníkem,
-mandátem a správou dat, ne odděleným vývojem runtime.
+Prostředí vznikají předem do zásoby (decision 0216). Server dané třídy nese pevný počet dílů (díl = 4 vCPU / 8 GiB / 60 GiB; Prostředí má 1, 2 nebo 4 díly) a mimo ně jedno Prostředí služeb; paměť ani disk se nesdílí. *Volné Prostředí* je nainstalované, bez osoby a s neutrálním technickým jménem; Ownerem volného osobního Prostředí je provozovatel, volného Pracovního Prostředí Organizace. *Přidělení* je jediný zápis v Lazurio Auth (přidělený člověk a generace); vstup, adresa s osobním slugem, certifikát, síť a přehled v Dashboardu se z něj odvozují a Prostředí se samo dokončí pod účtem člověka. Osobní slug se zmrazí při přidělení a člověk se tím jednou a natrvalo stává Ownerem osobního Prostředí. Uvolněné Prostředí se nepředává: zanikne a pipeline vytvoří nové volné.
 
-| Vlastnost | Buddy | AI Kolega |
+*Stanoviště* (decision 0217) je Pracovní Prostředí Organizace LazurioDevelopment přidělené jednomu člověku. Nese Lazurio root s Organizacemi, ve kterých má ten člověk živá práva, jako jeho počítač. Vůči ostatním Organizacím je jeho klientem. V tailnetu vlastního Conglomerate je už uzlem a k Prostředím jiných Organizací má jen dosah schváleného zařízení svého člověka (decision 0192), který deklaruje Admin každé té Organizace. Do tailnetu jiného Conglomerate vstupuje jen headless klientem, kterého schválí Admin té Organizace. Každý takový tailnet má na stanovišti vlastní síťový prostor, všechny běží naráz a vlákno tailnet volí u příkazu; globální profil, který by si vlákna přepínala, neexistuje. Mezi tailnety nic neroutuje. Personalspace na stanovišti není. Server LazurioDevelopment se nedělí na díly 0216; nese jen stanoviště, Prostředí Henry a Prostředí služeb, rozdělené na míru.
+
+Buddy a Prostředí Henry se liší vlastníkem, mandátem a správou dat. Buddy je od
+decision 0210 Hermes Agent v Osobním Prostředí svého uživatele. Automatizovanou
+práci Organizace nese Prostředí Henry: obyčejné Pracovní Prostředí Organizace
+s nastavenými automatizacemi, ve kterém práci dělají boti Lazurio MausBotu pod
+vlastním GitHub účtem persony a ve kterém může pracovat i uživatel (decisions
+0169 a 0170 s dodatkem z 2026-10-19).
+
+| Vlastnost | Buddy | Prostředí Henry |
 | --- | --- | --- |
-| Owner | jeden člověk | Organizace |
+| Owner | jeden uživatel | Organizace |
+| Odpovědný uživatel | Owner Osobního Prostředí | Vlastník Organizace nebo Admin Organizace, který automatizace nastavuje |
 | Mandát | osobní | pracovní a organizační |
-| Paměť | osobní GBrain | organizačně svěřený GBrain |
+| Paměť | osobní GBrain | paměť Lazurio MausBotu, oddělená pro každou Organizaci |
 | Síťová bezpečnostní hranice | Ownerova | organizační |
-| Přístupy | delegace Ownera | granty Organizace |
-| Technický základ | Resident runtime | stejný Resident runtime |
+| Přístupy | delegace Ownera | granty Organizace pro vlastní GitHub účet persony |
+| Technický základ | Hermes Agent v Osobním Prostředí | Pracovní Prostředí Organizace s týmem botů Lazurio MausBotu |
 
-Buddyho smí oslovovat právě jeden člověk, jeho Owner, přes privátní komunikační
-rozhraní. Owner Mašinu vlastní a může ji měnit. Co smí běžící Agent dělat,
-omezuje sandbox agentního runtime; Lazurio vedle něj nestaví druhý sandbox.
-Proces omezený sandboxem jej zároveň nesmí vlastnit ani přepisovat.
+Buddyho oslovuje jen jeho uživatel, Owner Osobního Prostředí, a jen on mu zadává
+tahy (decision 0210 body 4 a 12). Owner Mašinu vlastní a může ji měnit. Buddy
+pracuje bez sandboxu s plnými právy Osobního Prostředí jako ostatní agenti
+(decisions 0172 a 0210); hranici drží Osobní Prostředí, mandáty a to, že tahy
+zadává jen jeho uživatel.
 
-Podrobný profil, instalaci a incidentní hranice popisuje
-[manuál Residentů](manual/lazurio-resident-profiles.md). Pravidla pro práci s
-hostovaným Buddym jsou v [manuálu hostovaného Buddyho](manual/hosted-buddy-vps.md).
+S personou Prostředí Henry se běžně spolupracuje přes GitHub: pull requesty,
+review a přiřazení. SSH do něj má jen jeho odpovědný uživatel pro servisní
+zákroky a vlastní pull requesty persony schvaluje člověk: Vlastník
+Organizace, Admin Organizace nebo Správce modulu (decision 0169 body 1 a 5,
+názvy rolí podle 0234). Persona je jméno a charakter agentů
+v Prostředí, ne uživatel ani pravomoc.
 
-**Hosted Buddy:** osobní VM lidského Operátora s Hermesem v roli Buddyho. Osobní VM drží Personalspace, osobní paměť a identity, nikoli organizační klony. Ty zůstávají na přidělených Organization-owned Mašinách; individuální pracovní VM vlastněná Organizací se tím nestává osobní. Produktové pořadí a Dashboard etapy určuje kanonický plán v Mission Control v3. Síť, servis a vztah k dosavadní implementaci drží [synchronizační přehled, upřesnění 2026-09-20](manual/buddy-product-decision-2026-09-12.md).
+Pravidla pro práci s Buddym, jeho profilem a pamětí drží
+[manuál Buddyho](manual/buddy.md). Immutable runtime Lazuria a jeho profil
+Workspace popisuje [manuál Residentů](manual/lazurio-resident-profiles.md).
+
+**Osobní Prostředí:** osobní VM uživatele, ve které běží Buddy. Drží Personalspace, osobní paměť a identity, nikoli organizační klony. Ty zůstávají na přidělených Organization-owned Mašinách; individuální pracovní VM vlastněná Organizací se tím nestává osobní. Produktové pořadí a Dashboard etapy určuje kanonický plán v Mission Control v3. Dosavadní hostované instalace Buddyho na dedikované VPS zůstávají do své migrace, jak jsou, a řídí se pravidly svého hostu (decision 0210 bod 1).
 
 ## Pracovní prostory
 
-Lokální a hostovaný Workspace mají pro Buildera stejný model: Lazurio root,
-Organization checkouty, worktrees, nástroje Agentů, Launchpad a vývojové
-procesy Modulů. Liší se infrastrukturním a síťovým obalem.
+Lokální a hostovaný Workspace mají pro Přispěvatele modulu stejný model:
+Lazurio root, Organization checkouty, worktrees, nástroje Agentů, Launchpad a
+vývojové procesy Modulů. Liší se infrastrukturním a síťovým obalem.
 
 ### Individuální hostovaná VM
 
-Individuální VM je pracovní Mašina jednoho přiřazeného operátora. Machines
-připraví čisté Lazurio; operátor se přihlásí vlastním GitHub účtem a vybírá
+Individuální VM je pracovní Mašina jednoho přiřazeného uživatele. Machines
+připraví čisté Lazurio; uživatel se přihlásí vlastním GitHub účtem a vybírá
 Organizace podle svých živých práv a pravidel umístění dat. Ownerem VM může
 zůstat Organizace, ale její vlastnický label není allowlist jejího pracovního
 obsahu. Přístup do VM není přihlášení k repozitářům. Jednočlenný Team použitý
@@ -233,8 +261,8 @@ Agent tím nezískává přístup k host OS, jinému Workspace nebo org-wide
 credentials.
 
 Cílový model GitHub identity Hosted Team Workspace určují decisions 0147 až
-0149 (`manual/decision-register.md`). Workspace nemá přiřazeného Operátora:
-Operátorem je právě připojený oprávněný uživatel (decisions 0175/0192). Jeho Git identitou je platformní GitHub App Lazurio for GitHub dosahovaná
+0149 (`manual/decision-register.md`). Workspace nemá přiřazeného uživatele:
+uživatelem je ten, kdo je právě připojený a má oprávnění (decisions 0175/0192). Jeho Git identitou je platformní GitHub App Lazurio for GitHub dosahovaná
 přes per-Organization token broker, který vydává krátkodobé tokeny scoped na
 jeden repozitář — privátní klíč App na Mašině nikdy neleží. Nasazený broker
 autorizuje podle id workspace, jeho unikátního credentialu a
@@ -247,7 +275,7 @@ pseudo-identitu a trailer `Lazurio-Workspace: <organization-slug>/<team-slug>`
 (cílově vedle něj `Lazurio-Environment: <machine>.<org>`, decision 0167);
 každá změna jde přes pull request otevřený botem s labelem `team:<slug>`;
 přímo do `main` se nepushuje. Každý pull request z Team Workspace schválí a
-publikuje jmenovaný člověk, který za něj odpovídá; agent se zeptá, komu
+publikuje jmenovaný uživatel, který za něj odpovídá; agent se zeptá, komu
 publikaci předat, a sám nemerguje (decision 0148 ve znění dodatku
 z 2026-10-05, LazurioPlatform F31). Token s `contents: write` umí na
 nechráněné `main` pushnout i merge dokončit, proto na GitHub Free pravidlo
@@ -272,7 +300,10 @@ Launchpad proto používá tři oddělené lifecycle profily:
 - **localhost** je úsporná dílna. `Start` a `Open` spouštějí přesný `main` nebo
   worktree jen pro život aktuální Server instance. Kliknutí nevytváří trvalý
   intent; graceful shutdown ukončí celý spravovaný process tree a další start
-  Launchpadu nic neobnovuje;
+  Launchpadu nic neobnovuje. App z `main`, která deklaruje sestavenou verzi
+  (`build_output` nebo `start_script`), běží jako sestavení aktuálního commitu
+  uložené mimo checkout, nikdy jako vývojový server; ten běží jen z worktree
+  (decision 0212 bod 9, Module Standard kap. 4.7);
 - **Hosted Team Workspace** drží T3 a Launchpad always-on, ale moduly spouští
   podle potřeby (DEV-6579, náhrada eager části decision 0137). Manifesty
   Organizace určují dostupné Team moduly a jejich výchozí Apps. `Open` i
@@ -280,10 +311,10 @@ Launchpad proto používá tři oddělené lifecycle profily:
   `Stop` modul zastaví až do dalšího otevření. Browserové požadavky na pozadí
   (fetch, asset nebo WebSocket reconnect) nejsou nové otevření; ingress je
   pouze zkontroluje. Navigace a přímí nebrowseroví klienti mohou App otevřít.
-  Spuštěnou App manager udržuje
-  v aktuální session, dostupnost katalogu ani health kontrola ji neprobouzí.
-  Cold start nic nespouští; první otevření použije `main`. Builderova volba
-  worktree žije jen v aktuální session a ingress ji zachovává;
+  Spuštěnou App manager udržuje v aktuální session, dostupnost katalogu ani
+  health kontrola ji neprobouzí. Cold start nic nespouští; první otevření
+  použije `main`. Volba worktree Přispěvatele modulu žije jen v aktuální
+  session a ingress ji zachovává;
 - **production** přijímá jen reprodukovatelný Build a běží na samostatném
   produkčním runtime. Team katalog, Launchpad proces ani worktree nejsou
   deployment input.
@@ -356,8 +387,7 @@ Z toho plynou tato pravidla:
 
 `.env` zůstává určený pro lokální hodnoty Mašiny, které nejsou identitou
 runtime. Podrobnou validaci manifestů, aktivních env souborů, kolizí a přebírání
-procesu popisuje [dokumentace Launchpadu](launchpad/README.md). Migrační postup
-je v [GEN2 → GEN3 runbooku](manual/gen2-to-gen3-migration.md).
+procesu popisuje [dokumentace Launchpadu](launchpad/README.md).
 
 ## Konverzační a nástrojové povrchy
 
@@ -448,7 +478,9 @@ procesu neobnovují starý cache: aplikace zůstane blokovaná, neúplný strom 
 při dalším Repair znovu odstraní a frozen instalace se bezpečně zopakuje.
 Běžící managed aplikaci Launchpad po dobu opravy zastaví a znovu spustí pouze
 po ověřeném úspěchu. Neplatný lockfile je source chyba pro Agenta, ne důvod
-vytvořit lokálně jinou verzi dependencies.
+vytvořit lokálně jinou verzi dependencies. Na počítači pak update sestaví nový
+commit každé App posunutého Modulu, která z `main` běží sestavená; běžící App
+nerestartuje, na nové sestavení ji převede až další `Open`.
 
 Hranice mutace a hledání balíčků je vždy přesný owning checkout. Relativní
 `file:` dependency smí jako read-only zdroj ukázat i do jiného checkoutu uvnitř
@@ -467,7 +499,7 @@ denní ploše nezobrazuje.
 
 Přesné rozhraní drží
 [manuál immutable runtime](manual/lazurio-runtime-install-interface.md) a
-[manuál aktualizace Residenta](manual/update-installed-resident.md). Praktický
+[manuál Residentů](manual/lazurio-resident-profiles.md). Praktický
 workstation postup pro Task Agenty drží
 [manuál Lazurio Rootu](manual/lazurio-root-for-agents.md).
 
@@ -502,9 +534,15 @@ paměti Residenta.
 ## Generace nejsou produkty
 
 GEN2 je ověřovací kohorta a GEN3 první veřejně opakovatelná distribuce.
-Dlouhodobé názvy produktu jsou Lazurio, Buddy a AI Kolega. Generační označení
+Dlouhodobé názvy produktu jsou Lazurio a Buddy. Generační označení
 může zůstat v historii a migračních formátech, ale není samostatnou vrstvou
 architektury.
+
+Agentům pro orientaci slouží dva pojmy (0219). **GEN3** je Lazurio Root na
+počítači uživatele s Organizacemi `<login>_GEN3` a root CLI. **GEN4** je
+Prostředí s Lazurio Folderem, který spravuje LazurioPlatform. Nejsou to
+názvy produktů, složek ani repozitářů. Root se na mechanismech Folderu
+sjednocuje, aby obě instalace jednoho uživatele fungovaly stejně.
 
 ## Kontrola nového návrhu
 
@@ -529,7 +567,9 @@ ještě není dost jednoduchý.
   kontrakt Modulů.
 - [Manifest family](manual/lazurio-manifest-family.md) — návrh přechodu z
   generačních názvů manifestů na rodinu `lazurio.*.json`.
-- [Resident profiles](manual/lazurio-resident-profiles.md) — Buddy, AI Kolega,
+- [Buddy](manual/buddy.md) — Buddy v Osobním Prostředí, jeho profil, paměť a
+  kdo k němu smí.
+- [Resident profiles](manual/lazurio-resident-profiles.md) — profil Workspace,
   instalovaný root a provozní hranice.
 - [AGENTS.md](AGENTS.md) — pravidla spolupráce, pravomoci a publikace.
 

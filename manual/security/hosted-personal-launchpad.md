@@ -11,9 +11,9 @@
 > no new consumer should build on them.
 
 Design under qualification, not an enabled deployment. A personal Launchpad
-belongs to exactly one person; Organization access and provider service
+belongs to exactly one user; Organization access and provider service
 access are separate authorities. The selected Organizations remain that
-person's responsibility after their own GitHub login.
+user's responsibility after their own GitHub login.
 
 ## Boundary and selected implementation
 
@@ -39,7 +39,7 @@ ownership from a mutable GitHub login/email.
 ## Required integrated proof before activation
 
 - Correct owner over actual Code + PKCE, stock RP, HTTPS gateway and Launchpad.
-- Another owner, an Organization administrator without ownership, anonymous
+- Another owner, an Organization Admin without ownership, anonymous
   requests, forged identity headers, foreign audiences, expiry, native logout,
   unlink/relink and issuer outage all fail closed.
 - Requests do not cache a previous allow. Mutation origin/Fetch Metadata checks
@@ -50,7 +50,7 @@ ownership from a mutable GitHub login/email.
   live indefinitely on an earlier cookie. Admission is point-in-time, not atomic
   with provider changes. Durable T3 and Headscale access have separate lifetimes.
 - Synthetic contents only; operational verification does not read another
-  person's Personalspace. Public `.ai` navigation and private `.io` entry
+  user's Personalspace. Public `.ai` navigation and private `.io` entry
   remain separate.
 
 Rollback disables the new private web entry and its exact issuer clients,

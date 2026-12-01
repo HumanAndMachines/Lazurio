@@ -66,11 +66,23 @@ Dnešní JSON uvádí `root_kind: "source"`, přesnou cestu, exact source commit
 clean/dirty stav. Před source prací Agent postupuje podle Root `AGENTS.md`: synchronizuje
 primární checkout přes `lazurio update`, ověří `bun run doctor:task` a všechny
 trackované změny připraví v task worktree. Primární Source Root zůstává na
-`main`; není místem pro Draft.
+`main`; není místem pro rozpracovanou práci.
 
 Opakovaný `lazurio install` smí Source Root inspectovat a reconciliovat, ale
-bez explicitní volby Operátora jej nesmí migrovat ani označit za závadu jen
+bez explicitní volby uživatele jej nesmí migrovat ani označit za závadu jen
 proto, že je Git checkout.
+
+## Zachovaný checkout po přesunu Modulu k jiné Organizaci
+
+Hostující Modul se u hostitele nespouští. Pokud jeho deklarace obsahuje
+`migration.previous_paths`, Discovery může ponechat starý flat checkout
+`workspace/<repository-name>` mimo seznam Apps: musí jít o přesný, bezpečně
+obsažený mount stejného repository basename, bez jiné živé deklarace nebo
+konkurenčního migračního nároku. Doctor vypíše zachovanou cestu jako varování.
+To dovolí ostatním Apps normálně fungovat, i když uživatel nemá přístup k nové
+domovské Organizaci. Údaj neopravňuje checkout přesunout, smazat, spustit ani
+naklonovat další kopii; další krok určuje migrační runbook owning Organizace.
+Neplatné nebo široké cesty nejsou výjimkou z kontroly neregistrovaných Apps.
 
 ## Toolchain musí přežít instalační relaci
 
@@ -84,12 +96,12 @@ sada zahrnuje i explicitní user-scope cesty odvozené z home právě běžící
 účtu, včetně WinGet user command linku pro Node; ambientní `USERPROFILE`,
 `LOCALAPPDATA` ani libovolná dřívější položka `PATH` tuto autoritu nemění. Běžný Doctor
 navíc spouští z aktuálního PATH ověřený Bun, `bun x`, Git, `gh`, GitHub auth i
-nastavený SSH protokol, Node v rozsahu z `lazurio/package.json#engines.node` a
-`codex`.
+nastavený SSH protokol, Node v rozsahu z `lazurio/toolchain.json`
+(`tools.node.minimum`) a `codex`.
 Troubleshooting lane `lazurio doctor --tool-updates` ověří i čitelnou verzi a
 aktuálnost povinných nástrojů; chybějící nebo nečitelný povinný nástroj je
 required failure, zatímco pouhá dostupnost novější verze zůstává warningem a
-vyžaduje rozhodnutí Operátora.
+vyžaduje rozhodnutí uživatele.
 
 Instalační mandát má explicitní rozsah, ne implicitní admin práva:
 
@@ -117,12 +129,12 @@ procesu této nové relace, nikoli v child shellu starého Codexu s dočasným
 bod. Odhlášení uživatele nebo restart Windows je pouze fallback, pokud nový
 Codex správné persistentní User/Machine hodnoty stále nevidí.
 
-Builder prompt zároveň vyžaduje user-facing flow bez konzole: Task Agent
-provádí příkazy a změny přes své background nástroje, nikdy po uživateli nechce
-otevřít Terminal nebo PowerShell ani do nich kopírovat příkazy. Nativní
+Prompt pro Builder Mašinu zároveň vyžaduje user-facing flow bez konzole: Task
+Agent provádí příkazy a změny přes své background nástroje, nikdy po uživateli
+nechce otevřít Terminal nebo PowerShell ani do nich kopírovat příkazy. Nativní
 browser/UAC/heslo dialog zůstává dovoleným osobním consentem. Pokud harness
-nedokáže příkaz spustit bez viditelné konzole, Agent vrátí přesný blocker místo
-přesunutí shellové práce na člověka.
+nedokáže příkaz spustit bez viditelné konzole, Agent vrátí přesný blocker
+místo přesunutí shellové práce na uživatele.
 
 Codex CLI na macOS, Linuxu i Windows instaluj a aktualizuj oficiálním OpenAI
 standalone instalátorem; Homebrew, npm ani WinGet nejsou výchozí cesta Lazuria.
@@ -136,7 +148,7 @@ Organization instalace tuto machine autoritu nepřebírá. Začíná až poté, 
 top-level gate vidí Bun, Git, `gh` a kompatibilní Node.js v PATH a Doctor vidí
 Codex; potom se registruje `lazurio` a z nového Codex procesu projde
 `lazurio cli status --json`.
-Přesný Builder postup a doporučený prompt blok drží
+Přesný postup instalace Přispěvatele modulu a doporučený prompt blok drží
 [`manual/organization-install.md`](organization-install.md).
 
 ## GitHub transport při workstation onboardingu
@@ -162,9 +174,9 @@ Interní OAuth `device_code`, access token ani privátní klíč nikdy nezobraz�
 
 Je-li deklarovaný privátní remote SSH a probe selže při platném `gh` loginu,
 Agent ověří existující SSH klíč a vazbu na tentýž GitHub účet. Vytvoření nebo
-nahrání nového klíče je změna přístupu: vyžaduje explicitní souhlas Operátora,
+nahrání nového klíče je změna přístupu: vyžaduje explicitní souhlas uživatele,
 privátní klíč se nevypisuje a po nápravě se opakuje `git ls-remote`, ne celý
-GitHub login. Podrobný owner/Builder postup drží
+GitHub login. Podrobný postup Vlastníka Organizace a Přispěvatele modulu drží
 [`manual/organization-install.md`](organization-install.md).
 
 Na Windows se kvůli skills nezapíná Developer Mode. `.agents/skills` je source
@@ -177,7 +189,7 @@ chatu. Vybere přesný owning repo a postupuje podle
 [`manual/github-issues.md`](github-issues.md). Zapsat issue je trvalý mandát
 Agenta (decision 0163): ověří reprodukci, najde duplicity, sanitizuje evidence
 a issue vytvoří nebo doplní, aniž se předem ptá, a pokračuje na práci, která
-na něm nestojí. Sanitizovaný draft s cílovým repem a důvodem vrátí jen tehdy,
+na něm nestojí. Sanitizovaný návrh s cílovým repem a důvodem vrátí jen tehdy,
 když zápis není možný nebo public-safety není jistá. Tento mandát nepovoluje
 issue zavřít, přiřadit ani prioritizovat.
 
@@ -192,7 +204,7 @@ decision 0164 nestaví. Instalace Root Repa přejdou jednosměrně do Lazurio
 Folderu spravovaného LazurioPlatform a selhání opraví Agent vpřed ve Folderu;
 migraci a její manuály připravuje LazurioPlatform (issue #50). Do té doby
 Source Root zůstává beze změny: nepřesouvej ho ručně ani vlastním skriptem a
-Operátorovi jen předej přesný report.
+uživateli jen předej přesný report.
 
 ## Co Agent nesmí obcházet
 
@@ -203,8 +215,8 @@ Operátorovi jen předej přesný report.
 - nelinkuje permanentní `lazurio` na task worktree;
 - nekopíruje CLI nebo Launchpad do Rootu jako druhou runtime autoritu;
 - nemění strojové cesty podle jazyka;
-- nepoužívá `git stash --all`, nemaže worktrees a nepushuje lokální Drafty jako
-  součást migrace;
+- nepoužívá `git stash --all`, nemaže worktrees a nepushuje lokální
+  rozpracované změny jako součást migrace;
 - neposílá diagnostiku bez samostatného opt-in consentu.
 
 Pro hlubší diagnostiku použij [`lazurio/README.md`](../lazurio/README.md), pro

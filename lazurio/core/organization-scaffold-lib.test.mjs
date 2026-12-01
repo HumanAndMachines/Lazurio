@@ -44,7 +44,7 @@ describe("Organization scaffold", () => {
         default_branch: "main",
       },
     });
-    expect(scaffold.git_tree_oid).toBe("84c09971eb20d1c4e38f15078214edf45cf3d5ff");
+    expect(scaffold.git_tree_oid).toBe("cdf12e55bef9f53f13bbb0a7ca78b4124707e78f");
     expect(scaffold.files.map((file) => file.path)).toEqual([
       ".github/ISSUE_TEMPLATE/agent-report.md",
       ".gitignore",
@@ -102,7 +102,7 @@ describe("Organization scaffold", () => {
     expect(company).not.toHaveProperty("settings");
     expect(resolution.settings).toMatchObject({
       status: "valid",
-      effective: [{ key: "integrations.composio.allowed", governed: true, value: false }, ...ungovernedMicrosoft365()],
+      effective: [{ key: "integrations.composio.allowed", governed: true, value: false }, ...ungovernedMicrosoft365(), { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, { key: "workspace.tabs", governed: false, value: null }, { key: "tools", governed: false, value: null }],
     });
   });
 
@@ -281,7 +281,7 @@ function hermeticGitEnvironment(root) {
 // The Microsoft 365 company app (decision 0162, addendum 2026-10-14) is not
 // declared by these fixtures, so its keys stay ungoverned.
 function ungovernedMicrosoft365() {
-  return ["tenant_id", "client_id", "apps", "callbacks"].map((field) => ({
+  return ["tenant_id", "client_id", "apps", "callbacks", "send_mail"].map((field) => ({
     key: `integrations.microsoft365.${field}`,
     governed: false,
     value: null,

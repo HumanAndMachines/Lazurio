@@ -30,6 +30,7 @@ import {
   windowsTaskkillCommand,
 } from "../../lazurio/runtime/runtime-lib.mjs";
 import { discoverLaunchpadApps } from "../../lazurio/runtime/discovery-lib.mjs";
+import { BunRuntimeRefused } from "../../lazurio/runtime/bun-runtime-lib.mjs";
 import { platformTestTimeout } from "./test-platform-setup.mjs";
 import { buildWorktreeIndex } from "../../lazurio/runtime/worktree-lib.mjs";
 import { supportsFileSymlinks } from "../../scripts/test-platform-capabilities.mjs";
@@ -1996,7 +1997,7 @@ test("runtime manager odmítne Windows drive path mimo Organization boundary", a
   const app = fixtureDiscoveryApp({
     port,
     overrides: {
-      organization_path: "D:\\outside\\Macano-Tech_GEN3",
+      organization_path: "D:\\outside\\Acme-Tech_GEN3",
       organization_kind: "organization",
     },
   });
@@ -3252,14 +3253,14 @@ test("runtime manager umí nainstalovat balíčky aplikace a zapsat install log"
       : spawnFixtureChild(root, command, options),
   });
   const expectedInstallCommand = process.platform === "win32"
-    ? "bun install --frozen-lockfile --backend=copyfile"
+    ? "bun install --frozen-lockfile --linker=isolated"
     : "bun install --frozen-lockfile";
 
   const result = await runtime.install("test-company-demo-v1");
   expect(result.action).toBe("install");
   expect(result.exit_code).toBe(0);
   expect(result.command_display).toBe(expectedInstallCommand);
-  expect(result.command_display.includes("--backend=copyfile")).toBe(process.platform === "win32");
+  expect(result.command_display.includes("--linker=isolated")).toBe(process.platform === "win32");
   expect(result.cwd.endsWith(join("organizations", "TestCompany", "modules", "demo", "app", "v1"))).toBe(true);
   expect(result.log_path).toBe("logs/apps/test-company-demo-v1.log");
   const repair = await runtime.install("test-company-demo-v1", { action: "repair" });
@@ -3270,7 +3271,7 @@ test("runtime manager umí nainstalovat balíčky aplikace a zapsat install log"
   expect(logs.content).toContain("code=0");
 });
 
-test("Windows runtime Install zachová copyfile backend ve skutečném Bun příkazu i evidenci", async () => {
+test("Windows runtime Install zachová isolated linker ve skutečném Bun příkazu i evidenci", async () => {
   const port = await findFreePort();
   const root = await createCompaniesWorkspaceFixture({
     port,
@@ -3281,7 +3282,7 @@ test("Windows runtime Install zachová copyfile backend ve skutečném Bun pří
   const runtime = createRuntimeManager({
     companiesRoot: root,
     launchpadRoot: join(root, "launchpad"),
-    instanceId: "windows-copyfile-install",
+    instanceId: "windows-isolated-install",
     platform: "win32",
     bunExecutable: process.execPath,
     resolvePortOwnerFn: async () => null,
@@ -3301,31 +3302,31 @@ test("Windows runtime Install zachová copyfile backend ve skutečném Bun pří
     "bun",
     "install",
     "--frozen-lockfile",
-    "--backend=copyfile",
+    "--linker=isolated",
   ]);
 
   const result = await runtime.install("test-company-demo-v1");
   const refreshed = await runtime.refreshDependencies("test-company-demo-v1");
 
   expect(installCommands).toEqual([
-    [process.execPath, "install", "--frozen-lockfile", "--backend=copyfile"],
-    [process.execPath, "install", "--frozen-lockfile", "--backend=copyfile"],
+    [process.execPath, "install", "--frozen-lockfile", "--linker=isolated"],
+    [process.execPath, "install", "--frozen-lockfile", "--linker=isolated"],
   ]);
   expect(result.command).toEqual([
     "bun",
     "install",
     "--frozen-lockfile",
-    "--backend=copyfile",
+    "--linker=isolated",
   ]);
-  expect(result.command_display).toBe("bun install --frozen-lockfile --backend=copyfile");
+  expect(result.command_display).toBe("bun install --frozen-lockfile --linker=isolated");
   expect(refreshed).toMatchObject({
     action: "refresh",
-    command: ["bun", "install", "--frozen-lockfile", "--backend=copyfile"],
-    command_display: "bun install --frozen-lockfile --backend=copyfile",
+    command: ["bun", "install", "--frozen-lockfile", "--linker=isolated"],
+    command_display: "bun install --frozen-lockfile --linker=isolated",
   });
   const logs = await runtime.logs("test-company-demo-v1");
   expect(logs.content).toContain(
-    "install test-company-demo-v1 command=bun install --frozen-lockfile --backend=copyfile",
+    "install test-company-demo-v1 command=bun install --frozen-lockfile --linker=isolated",
   );
 });
 
@@ -4735,10 +4736,13 @@ test("hosted entrypoint listener receives its application origin; other listener
   }
 }, platformTestTimeout(15_000));
 
-// Contract proof against the deployed consumers: the real hosted child env of
-// two Apps is fed to (a) the verbatim Knowledgebase reader and (b) the Mission
-// Control reader semantics. Both declare their single listener with role
-// entrypoint and read the keyed variable, like they read keyed host/port.
+// Contract check of the hosted child env: the real child env of two Apps is
+// fed to (a) a synthetic reader with the contract of a Knowledgebase-style
+// App's listener reader and (b) the reading a Mission Control App's server
+// does, restated inline. Neither is a deployed App's code, so the test proves
+// that the env satisfies these two contracts, not that a deployed App accepts
+// it. Both Apps declare their single listener with role entrypoint and read the
+// keyed variable, like they read keyed host/port.
 test("hosted child env satisfies the Knowledgebase and Mission Control external-origin readers", async () => {
   const knowledgebasePort = await findFreePort();
   const missionControlPort = await findFreePort();
@@ -4786,11 +4790,12 @@ test("hosted child env satisfies the Knowledgebase and Mission Control external-
     const knowledgebaseEnv = childEnvs.get(knowledgebase.id);
     const missionControlEnv = childEnvs.get(missionControl.id);
 
-    // (a) Knowledgebase: ConceptLineLazurio/knowledgebase main 7cee5ff,
-    // app/v2/scripts/runtime-listener.mjs (vendored verbatim under
-    // launchpad/src/fixtures/hosted-application-origin/). It resolves the
-    // module lease from ../../../lazurio.module.json and ../package.json at
-    // import time, so it runs from a temporary module tree for this App.
+    // (a) Knowledgebase: a synthetic reader written for this test
+    // (launchpad/src/fixtures/hosted-application-origin/), with the contract a
+    // Knowledgebase-style App's runtime listener reader has under the Module
+    // Standard. It resolves the module lease from ../../../lazurio.module.json
+    // and ../package.json at import time, so it runs from a temporary module
+    // tree for this App.
     const moduleRoot = join(await mkdtemp(join(tmpdir(), "knowledgebase-reader-")), "knowledgebase");
     await mkdir(join(moduleRoot, "app", "v2", "scripts"), { recursive: true });
     await writeFile(join(moduleRoot, "lazurio.module.json"), JSON.stringify({
@@ -4809,9 +4814,20 @@ test("hosted child env satisfies the Knowledgebase and Mission Control external-
     expect(listener).toEqual({ host: "127.0.0.1", port: knowledgebasePort, externalOrigin: "https://knowledgebase.pilot.example.lazurio.io" });
     expect(reader.withExternalOrigin({}, listener).server.allowedHosts).toEqual(["knowledgebase.pilot.example.lazurio.io"]);
     expect(reader.withModuleListener({}, knowledgebaseEnv).preview.allowedHosts).toEqual(["knowledgebase.pilot.example.lazurio.io"]);
+    // Every pair the Launchpad passes must equal the lease: a right keyed pair
+    // does not cover a wrong generic one, nor the other way round.
+    const otherPort = String(knowledgebasePort === 65535 ? 65534 : knowledgebasePort + 1);
+    expect(knowledgebaseEnv.LAZURIO_RUNTIME_LISTENER_APP_PORT).toBe(String(knowledgebasePort));
+    expect(knowledgebaseEnv.LAZURIO_RUNTIME_PORT).toBe(String(knowledgebasePort));
+    expect(() => reader.resolveModuleListener({ ...knowledgebaseEnv, LAZURIO_RUNTIME_PORT: otherPort }))
+      .toThrow("LAZURIO_RUNTIME_* gives");
+    expect(() => reader.resolveModuleListener({ ...knowledgebaseEnv, LAZURIO_RUNTIME_LISTENER_APP_PORT: otherPort }))
+      .toThrow("LAZURIO_RUNTIME_LISTENER_APP_* gives");
+    expect(() => reader.resolveModuleListener({ ...knowledgebaseEnv, LAZURIO_RUNTIME_PORT: undefined }))
+      .toThrow("LAZURIO_RUNTIME_* must give both a host and a port");
 
-    // (b) Mission Control: ConceptLineLazurio/mission-control main 347d9bd,
-    // app/v3/src/server.ts — serverExternalOrigin() reads
+    // (b) Mission Control: the reading a Mission Control App's server does, inline
+    // here — its serverExternalOrigin() reads
     // process.env.LAZURIO_RUNTIME_LISTENER_WEB_EXTERNAL_ORIGIN and
     // parseExternalOrigin() accepts only an exact https origin whose hostname
     // is lowercase DNS labels, then adds { host, origin } to its allowlists.
@@ -4994,6 +5010,57 @@ test("selected Organization-section default uses the existing hosted open/start/
     await runtime.shutdown();
   }
 }, platformTestTimeout(15_000));
+
+test("hosted maintenance leaves a pinned Bun that cannot pass by itself to a person's start and retries one that may come back", async () => {
+  // Decision 0171, addendum of 2026-10-24: unattended work never downloads
+  // the same runtime again and again (LazurioPlatform F62 point 7). A person
+  // opens the App; it exits; the maintenance restarts it, and its pinned Bun
+  // now refuses.
+  for (const [reason, retried] of [["runtime-integrity-failed", false], ["runtime-unavailable", true]]) {
+    const port = await findFreePort();
+    const root = await createCompaniesWorkspaceFixture({ port, serverSource: controlledExitServerSource() });
+    const app = withStaticEntrypoint(fixtureDiscoveryApp({ port }));
+    const exitMarker = join(root, "organizations", "TestCompany", "modules", "demo", "app", "v1", ".launchpad-exit-now");
+    let refusing = false;
+    let refusals = 0;
+    const runtime = createRuntimeManager({
+      companiesRoot: root,
+      launchpadRoot: join(root, "launchpad"),
+      instanceId: `hosted-runtime-refusal-${reason}`,
+      lifecycleProfile: "hosted",
+      hostedWorkspace: hostedWorkspaceFixture,
+      discover: discoveryWithApp(app),
+      maintenanceIntervalMs: 10,
+      maintenanceRetryDelaysMs: [10],
+      resolveModuleBunFn: async () => {
+        if (!refusing) return { executable: process.execPath, binDir: null, source: "user" };
+        refusals += 1;
+        throw new BunRuntimeRefused(reason, { path: join(root, "package.json"), version: "1.4.99" });
+      },
+    });
+    try {
+      runtime.maintainApps([app]);
+      await runtime.ensureHostedApp(app.id);
+      await waitForStatus(() => runtime.health(app.id), "healthy");
+      refusing = true;
+      await writeFile(exitMarker, "exit managed child\n", "utf8");
+      for (let wait = 0; wait < 300 && refusals === 0; wait += 1) await sleep(10);
+      await sleep(400);
+      const [entry] = runtime.maintenanceSummary().apps;
+      expect(entry.failure_kind).toBe("app_runtime_refused");
+      if (retried) {
+        // Still retried: an attempt may be under way when the summary is read.
+        expect(refusals).toBeGreaterThan(2);
+      } else {
+        // Nothing runs any more: it stays degraded until a person starts it.
+        expect(entry.status).toBe("degraded");
+        expect(refusals).toBe(1);
+      }
+    } finally {
+      await runtime.shutdown();
+    }
+  }
+}, platformTestTimeout(20_000));
 
 test("hosted inventory projects the worktree selected for the current Launchpad session", async () => {
   const port = await findFreePort();
@@ -5350,7 +5417,7 @@ test("Mission Control s planned data slotem se zastaví před startem procesu", 
       },
     ],
     appOverrides: {
-      title: "BNO & LJ Mission Control",
+      title: "Acme Mission Control",
       module: "mission-control",
       required_module_slots: ["mission-control/db"],
       tags: ["mission-control", "repository-db"],

@@ -40,8 +40,9 @@ artifact root. Manifest uvnitř nese exact source commit, target, profil
 secrets, `.git`, worktrees, Personalspace, Organization data i `node_modules`.
 
 Image/release pipeline před instalací ověří sidecar i manifest a zkopíruje
-obsah artifact rootu do nové immutable vrstvy. Iotor může tuto vrstvu připnout
-exact image digestem a namountovat ji read-only jako `/opt/lazurio-runtime`.
+obsah artifact rootu do nové immutable vrstvy. Hostované Prostředí Organizace
+může tuto vrstvu připnout exact image digestem a namountovat ji read-only jako
+`/opt/lazurio-runtime`.
 Runtime nemá self-update službu a nevytváří druhý kontejner ani druhou službu.
 
 Lokální `lazurio launchpad install` je od toho oddělený desktopový krok: pouze
@@ -70,7 +71,7 @@ Bun runtime `package.json#packageManager`. `setup-bun`, Install Core i Doctor
 Nesoulad pouze vrátí strojově čitelný nález a návod pro Agenta. Změna
 externího Bunu vyžaduje explicitní souhlas a standardní postup zjištěného
 instalačního mechanismu; není součástí Git-only `lazurio update`.
-Immutable Resident/Buddy artefakty mají oddělené profilové toolchain piny,
+Immutable Resident artefakty mají oddělené profilové toolchain piny,
 protože jejich upgrade a rollback patří vlastnímu artefaktovému lifecycle.
 
 Troubleshooting vývojové mašiny používá explicitní
@@ -79,7 +80,7 @@ závislost: teprve přepínač načte oficiální stabilní release metadata pro
 GitHub CLI, Codex dostupný v `PATH` a volitelně nainstalovaný Claude Code.
 Nedostupný nebo nečitelný Codex je required failure; chybějící Claude je
 neutrální. Samotná dostupnost novější verze je advisory. `update_available`
-instruuje Agenta, aby ověřil existující mandát nebo požádal Operátora o souhlas;
+instruuje Agenta, aby ověřil existující mandát nebo požádal uživatele o souhlas;
 samotný Doctor nikdy nespouští updater ani package manager. Neověřitelná
 aktuálnost zůstává `warn`, ne falešné `ok`. Bun do obecného latest-release
 porovnání nevstupuje — jeho localhost autoritou zůstává exact pin výše.
@@ -184,9 +185,9 @@ lokálního `main` a cached `origin/main`. Právě jeden root `origin` musí
 odpovídat canonical repository a `company.gen3.json` i
 `modules.manifest.json` musí být běžné trackované bloby stejného `HEAD`;
 stejný published-blob důkaz platí pro Module `lazurio.module.json`. Lokální
-Draft, ignored/untracked autoritativní JSON, stale root nebo konfliktní či
-malformed repository/branch aliasy zůstanou fail-closed před target fetchem,
-změnou `origin` i filesystem relokací. Root autorita zahrnuje i
+nepublikovaná změna, ignored/untracked autoritativní JSON, stale root nebo
+konfliktní či malformed repository/branch aliasy zůstanou fail-closed před
+target fetchem, změnou `origin` i filesystem relokací. Root autorita zahrnuje i
 `forge_binding` a `governance.default_branch`; immutable binding, legacy
 lokátory, GitHub owner a main se nesmějí rozcházet. Aktivní `governance` musí
 být objekt a explicitní `governance.access_authority` musí být přesně
@@ -213,6 +214,25 @@ globální identita, foreign owner dostane `slot_remote_owner_mismatch` a Agent
 musí nejprve reviewovaně ustanovit cílovou deklaraci a přístup. Automatický
 cross-Organization přesun by vyžadoval nový explicitní neměnný migration token;
 současný mechanismus jej z názvu, remote redirectu ani lokálního markeru nehádá.
+
+Jedinou výjimkou z pravidla o foreign owneru je hostující Modul (DEV-6694,
+decision 0221). Slot s `home_organization` leží přesně ve
+`workspace/<home_organization>_GEN3/<repozitář>` (data mount pod ním jako
+`…/<repozitář>/db`) a jeho remote vlastní právě `home_organization`, která se
+liší od hostitelské Organizace. Takový slot `lazurio update` klonuje
+a fast-forwarduje přístupem uživatele jako běžný Workspace slot a jeho
+repository-db potomka materializuje `lazurio organization install`; chybějící
+přístup zůstane slot-local `materialization_source_unavailable`. Hostitel ho
+nespouští, nevede nad ním worktrees ani location repair a nebere ho jako svou
+Knowledgebase ani Mission Control. Jeho identita je
+`<home_organization>/<slug>`, takže se se stejnojmenným vlastním slotem
+nesráží. Owner jiný než `home_organization` dostane `slot_remote_owner_mismatch`,
+neplatná `home_organization` `slot_home_organization_invalid`, shodná
+s hostitelem `slot_home_organization_is_host` a cesta mimo
+`workspace/<home_organization>_GEN3/` `slot_guest_path_invalid`; vždy izoluje
+jen dotčený slot. Chybějící checkout Doctor jen oznámí jako
+`guest_module_absent`. Workspace slot s cizím ownerem bez
+`home_organization` zůstává `slot_remote_owner_mismatch` jako dosud.
 
 Kanonické task worktrees mohou fyzicky ležet v `.worktrees/` svého owner repa,
 ale nejsou jeho zdrojová změna. Když `lazurio update` prokáže, že jde o skutečně

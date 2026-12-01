@@ -2,24 +2,27 @@
 
 // Lazurio Module Standard conformance (manual/module-standard.md kap. 11,
 // decision 0171). Read-only and cheap: file reads, JSON and regex over App
-// sources plus one local `git ls-files`. It never executes Module scripts and
-// never touches the network. `lazurio module setup` owns orchestration and
-// writes; this module only measures and proposes the few mechanical repairs
-// the standard allows.
+// sources plus one local `git ls-files`. It never executes Module scripts. The
+// network answers only one question: whether a pinned Bun other than the
+// toolchain manifest's default, and not in the runtime cache, is published
+// (MS-02, one bounded registry lookup; offline is a warning). `lazurio module
+// setup` owns orchestration and writes; this module only measures and
+// proposes the few mechanical repairs the standard allows.
 
 import { lstat, readFile, readdir, readlink, realpath } from "fs/promises";
 import { extname, isAbsolute, join, posix, relative as relativePath, resolve, sep } from "path";
-import { readRequiredBunVersion } from "./core/toolchain-lib.mjs";
+import { compareStableVersions, readToolchainManifest } from "./core/toolchain-lib.mjs";
 import { findModuleStandardPortFindings } from "./core/organization-port-policy-lib.mjs";
+import { bunVersionPublished, exactBunPin } from "./runtime/bun-runtime-lib.mjs";
 import { GIT_LOCAL_TIMEOUT_MS, runGit } from "./runtime/git-lib.mjs";
 import { validateAgainstSchema } from "./runtime/json-schema-mini.mjs";
 
 export const MODULE_STANDARD_CHECKS = Object.freeze([
   { id: "MS-01", summary: "lazurio.module.json platné, id odpovídá slotu, lease v poolu Organizace, pooly disjunktní" },
-  { id: "MS-02", summary: "packageManager je přesný Bun a lockfile je commitnutý a čerstvý" },
-  { id: "MS-03", summary: "lazurio.runtime má listenery s health a dev_script existuje" },
+  { id: "MS-02", summary: "packageManager je přesná a vydaná verze Bunu a lockfile je commitnutý a čerstvý" },
+  { id: "MS-03", summary: "lazurio.runtime má listenery s health a dev_script (a deklarovaný start_script) existuje" },
   { id: "MS-04", summary: "lazurio.preparation je deklarované, check_script existuje a runtime je bun nebo uv" },
-  { id: "MS-05", summary: "dev skript spouští právě jeden proces" },
+  { id: "MS-05", summary: "dev skript i start_script spouštějí právě jeden proces a start_script není vývojový server" },
   { id: "MS-06", summary: "App nečte legacy LAZURIO_RUNTIME_HOST/PORT, PORT, COMPANYASCODE_*, lease soubor ani manifest sousedního Modulu, adresu souseda čte jen pro deklarovaný Modul a port leasu nemá zapsaný natvrdo" },
   { id: "MS-07", summary: "žádné .env* na start cestě, žádné dotenv a Bun se spouští s --no-env-file" },
   { id: "MS-08", summary: "TypeScript strict a žádné .js/.mjs/.cjs zdroje App" },
@@ -28,14 +31,15 @@ export const MODULE_STANDARD_CHECKS = Object.freeze([
   { id: "MS-11", summary: "žádné absolutní cesty na stroj, symlinky vytvářené při startu ani layout modules/" },
   { id: "MS-12", summary: "apps[] odpovídá adresářům a Modul drží nejvýše dvě generace App (výchozí a jednu předchozí nebo kandidátní)" },
   { id: "MS-13", summary: "skripty check a test existují" },
+  { id: "MS-14", summary: "CI šetří minuty GitHub Actions: Windows a macOS běží jen pro pull requesty, které mění kód, a na vyžádání" },
 ]);
 
 const CHECK_ACTIONS = Object.freeze({
-  "MS-01": "Přepište port leasu v lazurio.module.json na navržený volný port poolu v PR Modulu a ověřte start App na novém portu (lazurio module start); setup lease nepřesouvá. Překryv poolů opraví Organization Admin v Organization manifestu.",
-  "MS-02": "Doplňte packageManager na přesnou verzi Bunu z Lazuria a commitněte čerstvý bun.lock z bun install.",
-  "MS-03": "Doplňte lazurio.runtime s listenery, health a existujícím dev_script podle manual/module-setup.md.",
+  "MS-01": "Přepište port leasu v lazurio.module.json na navržený volný port poolu v PR Modulu a ověřte start App na novém portu (lazurio module start); setup lease nepřesouvá. Překryv poolů opraví Admin Organizace v Organization manifestu.",
+  // MS-02 names the toolchain manifest's default Bun (ms02Action).
+  "MS-03": "Doplňte lazurio.runtime s listenery, health a existujícím dev_script (a start_script, pokud ho App deklaruje) podle manual/module-setup.md.",
   "MS-04": "Doplňte lazurio.preparation s check_script (read-only package skript) podle lazurio-preparation.schema.json.",
-  "MS-05": "Zjednoduš dev skript na jeden dlouho běžící proces; build, guardy a další procesy patří do přípravy nebo do App.",
+  "MS-05": "Zjednoduš dev skript i start_script na jeden dlouho běžící proces; build, guardy a další procesy patří do přípravy, do build_script nebo do App. start_script spouští produkční server App, ne vývojový server (vite bez build, astro dev, --hot, --watch).",
   "MS-06": "Čtěte host a port jen z LAZURIO_RUNTIME_LISTENER_<ID>_HOST/_PORT (ideálně přes @lazurio/module-kit). Bez nich ať App skončí chybou; port leasu žije jen v lazurio.module.json. Odkaz na App sousedního Modulu pro prohlížeč odvoďte z vlastního LAZURIO_RUNTIME_LISTENER_<ID>_EXTERNAL_ORIGIN; API souseda volejte ze serveru na LAZURIO_RUNTIME_SIBLING_<SLUG>_ORIGIN a souseda deklarujte jako slot Modulu workspace/<slug> v lazurio.runtime.required_module_slots, nikdy z jeho manifestu (decision 0176 a dodatek z 2026-10-10).",
   "MS-07": "Odstraňte .env soubory a dotenv a spouštějte Bun s --no-env-file; konfigurace je runtime env plus commitnuté config soubory, tajemství deklarujte v lazurio.runtime.secrets (trezor Environmentu).",
   "MS-08": "Zapněte strict v tsconfig.json (nebo extends strict preset) a převeďte .js/.mjs/.cjs zdroje a configy na TypeScript.",
@@ -44,7 +48,10 @@ const CHECK_ACTIONS = Object.freeze({
   "MS-11": "Odstraňte absolutní cesty a vytváření symlinků ze startu (patří do prepare_script); Modul patří do workspace/.",
   "MS-12": "Sjednoťte apps[] s adresáři app/*/package.json a smažte starší generace App (historie zůstává v Gitu).",
   "MS-13": "Doplňte do každé App skripty check (typecheck + biome) a test (bun test).",
+  "MS-14": "Linuxový job ať spouští všechny gate pro každý pull request i push do main; Windows a macOS přesuňte do samostatného workflow jen s pull_request.paths na kód App, migrace, toolchain a workflow a s workflow_dispatch, bez push (manual/module-standard.md kap. 6).",
 });
+const ms02Action = (bunDefault) =>
+  `Nastavte packageManager na přesnou vydanou verzi Bunu (výchozí bun@${bunDefault}) a commitněte čerstvý bun.lock.`;
 
 const SKIPPED_DIRECTORIES = new Set([
   ".git",
@@ -85,8 +92,11 @@ let preparationSchemaPromise = null;
  * Measures one Module against the standard. `manifest` and `packages` are the
  * values setup is about to leave on disk (planned writes overlaid on the
  * checkout), so a dry-run reports the state `--apply` would produce for the
- * contract layer. Returns the 13 checks and repaired values for the
- * mechanical items only.
+ * contract layer. Returns the 14 checks and repaired values for the
+ * mechanical items only. MS-02 measures the pinned Bun against `toolchain`
+ * (lazurio/toolchain.json) and asks `isBunVersionPublished(version)` (true,
+ * false, or null when it cannot tell) only for a version other than its
+ * default.
  */
 export async function evaluateModuleStandard({
   moduleRoot,
@@ -96,7 +106,8 @@ export async function evaluateModuleStandard({
   organization,
   organizations = [],
   modules = [],
-  requiredBunVersion = readRequiredBunVersion(),
+  toolchain = readToolchainManifest(),
+  isBunVersionPublished = bunVersionPublished,
 }) {
   const root = resolve(moduleRoot);
   const results = new Map(MODULE_STANDARD_CHECKS.map(({ id }) => [id, { status: "pass", details: [], repairs: [] }]));
@@ -145,13 +156,21 @@ export async function evaluateModuleStandard({
       const lockPath = joinPosix(app.appDirectory, "uv.lock");
       checkLockTracked({ record, label, lockPath, files, tracked, name: "uv.lock" });
     } else {
-      const expected = `bun@${requiredBunVersion}`;
       if (packageJson.packageManager === undefined) {
+        const expected = `bun@${toolchain.tools.bun.default}`;
         record("MS-02", "fail", `${label}: packageManager chybí (očekáváno ${expected})`);
         insertKeyAfter(ensureNextPackage(), "packageManager", expected, ["type", "private", "version", "name"]);
         results.get("MS-02").repairs.push(`${label}: doplnit packageManager ${expected}`);
-      } else if (packageJson.packageManager !== expected) {
-        record("MS-02", "fail", `${label}: packageManager ${String(packageJson.packageManager)} neodpovídá ${expected}`);
+      } else {
+        const pin = exactBunPin(packageJson.packageManager);
+        if (pin === null) {
+          record("MS-02", "fail", `${label}: packageManager ${String(packageJson.packageManager)} není přesná verze Bunu (bun@x.y.z)`);
+        } else {
+          const version = pin.slice("bun@".length);
+          for (const [status, detail] of await bunPinFindings(version, { toolchain, isBunVersionPublished })) {
+            record("MS-02", status, `${label}: ${detail}`);
+          }
+        }
       }
       const lockPath = joinPosix(app.appDirectory, "bun.lock");
       if (files.some((file) => file.path === joinPosix(app.appDirectory, "bun.lockb"))) {
@@ -167,6 +186,22 @@ export async function evaluateModuleStandard({
     // MS-03 runtime, listeners, health, dev_script
     const runtime = packageJson?.lazurio?.runtime;
     const devScriptName = typeof runtime?.dev_script === "string" ? runtime.dev_script : "dev";
+    // An App with its own server also starts from main as `start_script`, its
+    // one production process (kap. 4.6, decision 0195 point 24). The start
+    // path is every command the development script and the start script run,
+    // each named by the script it starts from; a command both reach is read
+    // once. MS-05, MS-07 and MS-11 hold for all of it.
+    const startScriptName = typeof runtime?.start_script === "string" ? runtime.start_script : null;
+    const devChain = nonEmptyString(scripts[devScriptName]) ? scriptChain(scripts, devScriptName) : [];
+    const productionChain = startScriptName !== null && nonEmptyString(scripts[startScriptName])
+      ? scriptChain(scripts, startScriptName)
+      : [];
+    const startPath = [
+      ...devChain.map((command) => ({ script: devScriptName, command })),
+      ...productionChain
+        .filter((command) => !devChain.includes(command))
+        .map((command) => ({ script: startScriptName, command })),
+    ];
     if (!runtime || typeof runtime !== "object") {
       record("MS-03", "fail", `${label}: lazurio.runtime chybí`);
     } else {
@@ -179,6 +214,9 @@ export async function evaluateModuleStandard({
       }
       if (!nonEmptyString(scripts[devScriptName])) {
         record("MS-03", "fail", `${label}: dev_script ${devScriptName} neexistuje v scripts`);
+      }
+      if (startScriptName !== null && !nonEmptyString(scripts[startScriptName])) {
+        record("MS-03", "fail", `${label}: start_script ${startScriptName} neexistuje v scripts`);
       }
       // Core validates both lists. This source Launchpad has no vault reader;
       // required secrets still need a compatible Platform Environment. Optional
@@ -254,12 +292,16 @@ export async function evaluateModuleStandard({
       }
     }
 
-    // MS-05 single-process dev script
-    if (nonEmptyString(scripts[devScriptName])) {
-      for (const command of scriptChain(scripts, devScriptName)) {
-        for (const finding of devScriptFindings(command)) {
-          record("MS-05", "fail", `${label}: ${devScriptName} obsahuje ${finding}: ${command}`);
-        }
+    // MS-05 single-process dev and start scripts; the production start is no
+    // development server
+    for (const { script, command } of startPath) {
+      for (const finding of devScriptFindings(command)) {
+        record("MS-05", "fail", `${label}: ${script} obsahuje ${finding}: ${command}`);
+      }
+    }
+    for (const command of productionChain) {
+      for (const finding of developmentServerFindings(command)) {
+        record("MS-05", "fail", `${label}: start_script ${startScriptName} spouští vývojový server (${finding}): ${command}`);
       }
     }
 
@@ -315,10 +357,9 @@ export async function evaluateModuleStandard({
     // started with --no-env-file (HumanAndMachines/Lazurio#471); every Bun
     // invocation on the start path carries the flag before its entry and
     // loads no --env-file.
-    const startPath = nonEmptyString(scripts[devScriptName]) ? scriptChain(scripts, devScriptName) : [];
-    for (const command of startPath) {
+    for (const { script, command } of startPath) {
       for (const finding of bunEnvFileFindings(command)) {
-        record("MS-07", "fail", `${label}: ${devScriptName} ${BUN_ENV_FILE_FINDINGS[finding]}: ${command}`);
+        record("MS-07", "fail", `${label}: ${script} ${BUN_ENV_FILE_FINDINGS[finding]}: ${command}`);
       }
     }
 
@@ -370,10 +411,9 @@ export async function evaluateModuleStandard({
     }
 
     // MS-11 start-path scripts: machine paths and symlink creation
-    const startCommands = nonEmptyString(scripts[devScriptName]) ? scriptChain(scripts, devScriptName) : [];
-    for (const command of startCommands) {
-      for (const path of absoluteMachinePaths(command)) record("MS-11", "fail", `${label}: ${devScriptName} obsahuje ${path}`);
-      if (/\bln\s+-[a-zA-Z]*s/.test(command)) record("MS-11", "fail", `${label}: ${devScriptName} vytváří symlink: ${command}`);
+    for (const { script, command } of startPath) {
+      for (const path of absoluteMachinePaths(command)) record("MS-11", "fail", `${label}: ${script} obsahuje ${path}`);
+      if (/\bln\s+-[a-zA-Z]*s/.test(command)) record("MS-11", "fail", `${label}: ${script} vytváří symlink: ${command}`);
       for (const entry of commandEntryFiles(command)) {
         const entryPath = posix.normalize(joinPosix(app.appDirectory, entry));
         if (escapesRoot(entryPath)) continue;
@@ -397,6 +437,17 @@ export async function evaluateModuleStandard({
     for (const id of ["MS-02", "MS-03", "MS-04", "MS-05", "MS-06", "MS-07", "MS-08", "MS-09", "MS-10", "MS-13"]) {
       results.get(id).details.push("Modul nemá App");
     }
+  }
+
+  // MS-14 GitHub Actions minutes: a workflow whose jobs run on Windows or
+  // macOS (2x and 10x the free tier's Linux minutes) runs only for pull
+  // requests that change code (a positive pull_request.paths list) and on
+  // demand, never on push, on a schedule or for every pull request. A warning:
+  // the Module still runs; its CI just spends what it need not.
+  for (const file of files.filter((entry) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(entry.path))) {
+    const text = await readText(join(root, ...file.path.split("/")));
+    if (text === null) continue;
+    for (const finding of workflowMinutesFindings(text)) record("MS-14", "warn", `${file.path}: ${finding}`);
   }
 
   // MS-09 symlinks whose target lies outside the Module repository: an
@@ -506,6 +557,7 @@ export async function evaluateModuleStandard({
     record("MS-12", "fail", `výchozí App v${defaultGeneration} není mezi generacemi ${generations.map((value) => `v${value}`).join(", ")}`);
   }
 
+  const actions = { ...CHECK_ACTIONS, "MS-02": ms02Action(toolchain.tools.bun.default) };
   const checks = MODULE_STANDARD_CHECKS.map(({ id, summary }) => {
     const result = results.get(id);
     return {
@@ -513,11 +565,101 @@ export async function evaluateModuleStandard({
       status: result.status,
       summary,
       details: [...new Set(result.details)],
-      ...(result.status === "pass" ? {} : { action: CHECK_ACTIONS[id] }),
+      ...(result.status === "pass" ? {} : { action: actions[id] }),
       ...(result.repairs.length > 0 ? { repairs: result.repairs } : {}),
     };
   });
   return { checks, repairedPackages };
+}
+
+const COSTLY_RUNNER = /\b(?:windows|macos)(?:-|\b)/i;
+const UNFILTERED_TRIGGERS = Object.freeze({
+  push: "při push",
+  schedule: "podle plánu (schedule)",
+  merge_group: "ve frontě merge (merge_group)",
+});
+
+/**
+ * MS-14: what a workflow file spends on Windows or macOS runners where Linux
+ * or a narrower trigger would do. Returns one finding per offending trigger,
+ * or a single finding when the file is not readable YAML.
+ */
+export function workflowMinutesFindings(text) {
+  let workflow;
+  try {
+    workflow = Bun.YAML.parse(text);
+  } catch {
+    return ["workflow nejde přečíst jako YAML"];
+  }
+  if (!workflow || typeof workflow !== "object") return [];
+  const jobs = workflow.jobs && typeof workflow.jobs === "object" ? Object.values(workflow.jobs) : [];
+  const costly = jobs.some((job) => runnerLabels(job).some((label) => COSTLY_RUNNER.test(label)));
+  if (!costly) return [];
+  // YAML 1.1 parsers read the key `on` as true; accept both.
+  const on = workflow.on ?? workflow[true];
+  const triggers =
+    typeof on === "string"
+      ? { [on]: null }
+      : Array.isArray(on)
+        ? Object.fromEntries(on.map((name) => [name, null]))
+        : on && typeof on === "object"
+          ? on
+          : {};
+  const findings = [];
+  for (const [name, config] of Object.entries(triggers)) {
+    if (UNFILTERED_TRIGGERS[name]) findings.push(`Windows nebo macOS běží ${UNFILTERED_TRIGGERS[name]}`);
+    if (name === "pull_request" || name === "pull_request_target") {
+      const paths = config && typeof config === "object" ? config.paths : undefined;
+      if (!Array.isArray(paths) || paths.length === 0)
+        findings.push(`Windows nebo macOS běží pro každý ${name} (chybí pull_request.paths na kód)`);
+    }
+  }
+  return findings;
+}
+
+// A matrix lookup in runs-on: matrix.os, matrix.config.os, matrix['os'].
+const MATRIX_REFERENCE = /\bmatrix((?:\s*\.\s*[A-Za-z_][\w-]*|\s*\[\s*(?:'[^']*'|"[^"]*")\s*\])+)/gi;
+const MATRIX_SEGMENT = /\.\s*([A-Za-z_][\w-]*)|\[\s*(?:'([^']*)'|"([^"]*)")\s*\]/g;
+
+// GitHub expressions dereference properties case-insensitively.
+function property(object, name) {
+  if (!object || typeof object !== "object" || Array.isArray(object)) return undefined;
+  if (Object.hasOwn(object, name)) return object[name];
+  const key = Object.keys(object).find((candidate) => candidate.toLowerCase() === name.toLowerCase());
+  return key === undefined ? undefined : object[key];
+}
+
+// The runner labels a job may run on: its runs-on labels (a string, a list or
+// {group, labels}), with every matrix lookup there replaced by the values its
+// path takes in strategy.matrix and its include entries. Other matrix data
+// (a fixture named windows-paths, say) is not a runner and is never read.
+function runnerLabels(job) {
+  if (!job || typeof job !== "object") return [];
+  const runsOn = job["runs-on"];
+  const raw =
+    typeof runsOn === "string"
+      ? [runsOn]
+      : Array.isArray(runsOn)
+        ? runsOn
+        : runsOn && typeof runsOn === "object"
+          ? [runsOn.group, ...(Array.isArray(runsOn.labels) ? runsOn.labels : [runsOn.labels])]
+          : [];
+  const matrix = job.strategy?.matrix && typeof job.strategy.matrix === "object" ? job.strategy.matrix : {};
+  const include = Array.isArray(property(matrix, "include")) ? property(matrix, "include") : [];
+  const valuesOf = ([first, ...rest]) => {
+    const own = property(matrix, first);
+    let values = [...(Array.isArray(own) ? own : own === undefined ? [] : [own]), ...include.map((entry) => property(entry, first))];
+    for (const name of rest) values = values.map((value) => property(value, name));
+    return values.flat(Infinity).filter((value) => typeof value === "string");
+  };
+  const labels = [];
+  for (const label of raw.filter((value) => typeof value === "string")) {
+    labels.push(label.replace(/\$\{\{[^}]*\}\}/g, ""));
+    for (const [, path] of label.matchAll(MATRIX_REFERENCE)) {
+      labels.push(...valuesOf([...path.matchAll(MATRIX_SEGMENT)].map(([, dot, single, double]) => dot ?? single ?? double)));
+    }
+  }
+  return labels;
 }
 
 export function moduleStandardIssues(checks) {
@@ -552,6 +694,27 @@ export function devScriptFindings(command) {
   ];
   for (const [label, pattern] of words) if (pattern.test(unquoted)) findings.push(label);
   return findings;
+}
+
+/**
+ * What makes a command a development server, which the production start of
+ * an App with its own server (`start_script`, kap. 4.6) must not run: Vite's
+ * development server (`vite` without `build` or `preview`), `astro dev` and
+ * Bun's reloading modes `--hot` and `--watch`. A Bun server started from its
+ * own file is none of them, whatever the file is named.
+ */
+export function developmentServerFindings(command) {
+  const tokens = (String(command ?? "").match(/"(?:[^"\\]|\\.)*"|'[^']*'|\S+/g) ?? [])
+    .map((token) => token.replace(/^(["'])(.*)\1$/, "$2"));
+  const findings = new Set();
+  tokens.forEach((token, index) => {
+    const rest = tokens.slice(index + 1);
+    const tool = posix.basename(token).replace(/\.[cm]?js$/, "");
+    if (tool === "vite" && !rest.some((item) => item === "build" || item === "preview")) findings.add("vite");
+    if (tool === "astro" && rest.includes("dev")) findings.add("astro dev");
+    if (token === "--hot" || token === "--watch") findings.add(token);
+  });
+  return [...findings];
 }
 
 const BUN_ENV_FILE_FINDINGS = Object.freeze({
@@ -998,6 +1161,33 @@ function checkLockTracked({ record, label, lockPath, files, tracked, name }) {
     record("MS-02", "fail", `${label}: ${lockPath} není commitnutý`);
   }
   return true;
+}
+
+// MS-02 for an exact pin (decision 0171, addendum of 2026-10-24, point 4).
+// The toolchain manifest's default needs nothing more: Lazurio itself runs on
+// it. Any other version must be published; one newer than the default warns,
+// since every Environment downloads it on its first start, and so does one
+// below the minimum. A registry that cannot answer is a warning, never a
+// failure.
+async function bunPinFindings(version, { toolchain, isBunVersionPublished }) {
+  const { default: bunDefault, minimum } = toolchain.tools.bun;
+  if (version === bunDefault) return [];
+  let published;
+  try {
+    published = await isBunVersionPublished(version);
+  } catch {
+    published = null;
+  }
+  if (published === false) return [["fail", `verze Bunu ${version} není vydaná`]];
+  const findings = [];
+  if (published !== true) findings.push(["warn", `vydání Bunu ${version} nejde ověřit (offline)`]);
+  if (compareStableVersions(version, bunDefault) > 0) {
+    findings.push(["warn", `verze Bunu ${version} je novější než výchozí ${bunDefault}; každé Prostředí ji při prvním startu stáhne`]);
+  }
+  if (compareStableVersions(version, minimum) < 0) {
+    findings.push(["warn", `verze Bunu ${version} je pod minimem ${minimum}`]);
+  }
+  return findings;
 }
 
 async function bunLockDrift(path, packageJson) {

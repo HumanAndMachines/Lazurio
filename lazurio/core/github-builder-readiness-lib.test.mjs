@@ -5,6 +5,9 @@ import {
   githubRoleReadinessUnavailable,
   isValidGitHubRoleReadiness,
   observeGitHubRoleReadiness,
+  organizationInstallRoleGateLabel,
+  organizationInstallRoleIdentifier,
+  resolveOrganizationInstallRoleOption,
 } from "./github-builder-readiness-lib.mjs";
 import { hostedInstallSlotScope } from "../organization-install-lib.mjs";
 import { createHostedWorkspaceConfiguration } from "../runtime/hosted-app-url-lib.mjs";
@@ -333,21 +336,21 @@ test("role readiness never reads an ordinary repository declared below a restric
   expect(calls.filter((endpoint) => /mission-control|typo/u.test(endpoint))).toEqual([]);
 });
 
-// Iotor-like Organization: a shared work Team, a business Team and personal
+// Organization with a shared work Team, a business Team and personal
 // Team slots of individual operators. Each hosted work Machine selects its
 // operator's slot through LAZURIO_TEAM_ID.
-const sharedModuleTeams = ["iotor-team", "management", "tereza", "jakub"];
+const sharedModuleTeams = ["acme-team", "management", "alena", "bob"];
 
 function teamOrganizationResource() {
   return {
-    teams: ["iotor-team", "management", "energo", "tereza", "jakub"]
-      .map((slug) => ({ slug, default: slug === "iotor-team" })),
+    teams: ["acme-team", "management", "business", "alena", "bob"]
+      .map((slug) => ({ slug, default: slug === "acme-team" })),
     repository_inventory: [
       moduleSlot("mission-control-app", "workspace/mission-control", sharedModuleTeams),
       repositoryDbSlot("mission-control-data", "workspace/mission-control/db"),
       moduleSlot("knowledgebase", "workspace/knowledgebase", sharedModuleTeams),
-      moduleSlot("energo-offers", "workspace/energo-offers", ["energo"]),
-      repositoryDbSlot("energo-offers-data", "workspace/energo-offers/db"),
+      moduleSlot("business-offers", "workspace/business-offers", ["business"]),
+      repositoryDbSlot("business-offers-data", "workspace/business-offers/db"),
       {
         path: "productionspace/firmware",
         slug: "firmware",
@@ -432,14 +435,14 @@ test("hosted personal Team Machine is ready with WRITE on exactly the repositori
     organization,
     rootRepository,
     resource: teamOrganizationResource(),
-    slotInInstallScope: hostedTeamScope("tereza"),
+    slotInInstallScope: hostedTeamScope("alena"),
   });
 
   expect(report.blockers).toEqual([]);
   expect(report.status).toBe("ready");
   expect(report.repositories.map((repository) => repository.full_name)).toEqual(personalMachineRepositories);
   expect(calls.some((endpoint) => endpoint.includes("/teams/") || endpoint.includes("/memberships/"))).toBe(false);
-  expect(calls.some((endpoint) => /energo|firmware/u.test(endpoint))).toBe(false);
+  expect(calls.some((endpoint) => /business|firmware/u.test(endpoint))).toBe(false);
 });
 
 test("hosted personal Team Machine stays blocked without WRITE on a selected repository", () => {
@@ -449,7 +452,7 @@ test("hosted personal Team Machine stays blocked without WRITE on a selected rep
     organization,
     rootRepository,
     resource: teamOrganizationResource(),
-    slotInInstallScope: hostedTeamScope("tereza"),
+    slotInInstallScope: hostedTeamScope("alena"),
   });
 
   expect(report.status).toBe("blocked");
@@ -469,11 +472,11 @@ test("hosted Team Machine is not blocked by another Team's Modules it does not s
     organization,
     rootRepository,
     resource: teamOrganizationResource(),
-    slotInInstallScope: hostedTeamScope("iotor-team"),
+    slotInInstallScope: hostedTeamScope("acme-team"),
   });
 
   expect(report.status).toBe("ready");
-  expect(calls.some((endpoint) => /energo|firmware/u.test(endpoint))).toBe(false);
+  expect(calls.some((endpoint) => /business|firmware/u.test(endpoint))).toBe(false);
 });
 
 test("hosted scope never widens past restricted or malformed slots", () => {
@@ -481,7 +484,7 @@ test("hosted scope never widens past restricted or malformed slots", () => {
   const resource = teamOrganizationResource();
   resource.repository_inventory.find((slot) => slot.slug === "knowledgebase").default_access = "restricted";
   resource.repository_inventory.push({
-    ...moduleSlot("typo", "workspace/typo", ["tereza"]),
+    ...moduleSlot("typo", "workspace/typo", ["alena"]),
     default_access: "Expected",
   });
   const report = observeGitHubRoleReadiness({
@@ -490,7 +493,7 @@ test("hosted scope never widens past restricted or malformed slots", () => {
     organization,
     rootRepository,
     resource,
-    slotInInstallScope: hostedTeamScope("tereza"),
+    slotInInstallScope: hostedTeamScope("alena"),
   });
 
   expect(report.status).toBe("ready");
@@ -513,8 +516,8 @@ test("non-hosted role install keeps the full Organization scope", () => {
   // productionspace, is still covered and must be writable.
   expect(report.status).toBe("blocked");
   expect(report.blockers.map((item) => item.repository).sort()).toEqual([
-    "ExampleOrganization/energo-offers",
-    "ExampleOrganization/energo-offers-data",
+    "ExampleOrganization/business-offers",
+    "ExampleOrganization/business-offers-data",
     "ExampleOrganization/firmware",
   ]);
   // Omitting the predicate is the same full scope.
@@ -535,9 +538,63 @@ test("Steward readiness follows the same effective WRITE rule without Team bindi
     organization,
     rootRepository,
     resource: teamOrganizationResource(),
-    slotInInstallScope: hostedTeamScope("tereza"),
+    slotInInstallScope: hostedTeamScope("alena"),
   });
 
   expect(report.status).toBe("ready");
   expect(report.blockers).toEqual([]);
+});
+
+test("--role option values map the 0234 role identifiers to the deployed install roles", () => {
+  expect(resolveOrganizationInstallRoleOption("module-contributor"))
+    .toEqual({ role: "builder", option: "module-contributor", deprecated: false });
+  expect(resolveOrganizationInstallRoleOption("module-maintainer"))
+    .toEqual({ role: "steward", option: "module-maintainer", deprecated: false });
+  expect(resolveOrganizationInstallRoleOption("builder"))
+    .toEqual({ role: "builder", option: "module-contributor", deprecated: true });
+  expect(resolveOrganizationInstallRoleOption("steward"))
+    .toEqual({ role: "steward", option: "module-maintainer", deprecated: true });
+  for (const unknown of ["admin", "reader", "module-reader", "organization-admin", "Builder", "", null, undefined, "toString"]) {
+    expect(resolveOrganizationInstallRoleOption(unknown)).toBeNull();
+  }
+  // Every option resolves to a deployed value the manifests' required_roles and report v0 carry.
+  for (const option of ["module-contributor", "module-maintainer", "builder", "steward"]) {
+    expect(ORGANIZATION_INSTALL_ROLES).toContain(resolveOrganizationInstallRoleOption(option).role);
+  }
+  expect(organizationInstallRoleIdentifier("builder")).toBe("module-contributor");
+  expect(organizationInstallRoleIdentifier("steward")).toBe("module-maintainer");
+  expect(organizationInstallRoleGateLabel("builder")).toBe("instalační WRITE gate pro --role module-contributor");
+  expect(organizationInstallRoleGateLabel("steward")).toBe("instalační WRITE gate pro --role module-maintainer");
+});
+
+// Review on #722: `--role module-maintainer` must not read as proof of the
+// Module Maintainer role. The gate stays an install WRITE gate: `push` passes
+// it for either option, while `pull` blocks, and every text names the gate by
+// its option, never as the role.
+test("the --role gate is an install WRITE gate, not proof of the Module role", () => {
+  for (const role of ["builder", "steward"]) {
+    const ready = observeGitHubRoleReadiness({
+      role,
+      provider: providerFixture({ permission: "write" }),
+      organization,
+      rootRepository,
+      resource: resourceFixture(),
+    });
+    expect(ready.status).toBe("ready");
+    expect(ready.repositories.every((repository) => repository.effective_permission === "write")).toBe(true);
+
+    const readOnly = observeGitHubRoleReadiness({
+      role,
+      provider: providerFixture({ permission: "read" }),
+      organization,
+      rootRepository,
+      resource: resourceFixture(),
+    });
+    expect(readOnly.status).toBe("blocked");
+
+    const unavailable = githubRoleReadinessUnavailable(role);
+    expect(unavailable.status).toBe("blocked");
+    expect(unavailable.blockers[0].message).toContain(organizationInstallRoleGateLabel(role));
+    expect(unavailable.blockers[0].message).not.toMatch(/Správce modulu|Přispěvatel modulu/u);
+  }
 });

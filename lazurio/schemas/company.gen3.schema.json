@@ -52,7 +52,7 @@
         "slug": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
-          "description": "Kanonický Organization slug v ownerem potvrzeném přesném zápisu velkých a malých písmen čisté brand identity (např. AgentMint, Rozjedeme-ai, ExampleOrg, AVALTAR-HAM). Agent jej nesmí title-case ani lowercase normalizovat; porovnává se case-sensitive. Module a Team slugy zůstávají lowercase."
+          "description": "Kanonický Organization slug v ownerem potvrzeném přesném zápisu velkých a malých písmen čisté brand identity (např. AcmeCorp, Rozjedeme-ai, ExampleOrg, ACME-HQ). Agent jej nesmí title-case ani lowercase normalizovat; porovnává se case-sensitive. Module a Team slugy zůstávají lowercase."
         },
         "display_name": {
           "type": "string",
@@ -64,12 +64,12 @@
         },
         "root_repository": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9])*/[A-Za-z0-9][A-Za-z0-9._-]*_GEN3(?![\\s\\S])",
+          "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9])*/[A-Za-z0-9][A-Za-z0-9._-]*_GEN[34](?![\\s\\S])",
           "description": "Potvrzená GitHub owner/repo identita remote-active Organization rootu. V local-first stavu se pole úplně vynechává."
         },
         "repository": {
           "type": "string",
-          "pattern": "^(?:git@github\\.com:|https://github\\.com/|ssh://git@github\\.com/)[A-Za-z0-9](?:-?[A-Za-z0-9])*/[A-Za-z0-9][A-Za-z0-9._-]*_GEN3(?:\\.git)?/?(?![\\s\\S])",
+          "pattern": "^(?:git@github\\.com:|https://github\\.com/|ssh://git@github\\.com/)[A-Za-z0-9](?:-?[A-Za-z0-9])*/[A-Za-z0-9][A-Za-z0-9._-]*_GEN[34](?:\\.git)?/?(?![\\s\\S])",
           "description": "Přesná credential-free GitHub fetch URL remote-active Organization rootu. V local-first stavu se pole úplně vynechává; lokální Doctor/Repair ji váže na raw a efektivní origin."
         }
       },
@@ -424,7 +424,7 @@
       "additionalProperties": true
     },
     "teams": {
-      "description": "Roster pojmenovaných Teamů — logických skupin modulů a lidí uvnitř Organizace (stejný pojem jako GitHub Team; historicky Oddělení/Space/Workspace-skupina). Team nemá vlastní adresář: moduly žijí ploše v workspace/<repo-name>, jejich stabilní slug je samostatná identita a N:M membership deklaruje modules[].teams. Roster má právě jeden deklarovaný default; bez rosteru se používá implicitní Team `workspace`, explicitní brandový default může mít jiný slug (ExampleOrg `launchpad`, decision 0048). Hosted vzor <modul>.<team>.<doména> je nahrazený decision 0146 (<app>.<vm>.<org>.lazurio.io v dílně, <app>.<org>.lazurio.io pro produkční workspace aplikace). `productionspace` je v rosteru i membership zakázaný; semantic validator vynucuje default, reference a cross-file shodu (decisions 0040/0041/0062/0063/0067/0125).",
+      "description": "Roster pojmenovaných Teamů — logických skupin modulů a uživatelů uvnitř Organizace (stejný pojem jako GitHub Team; historicky Oddělení/Space/Workspace-skupina). Team nemá vlastní adresář: moduly žijí ploše v workspace/<repo-name>, jejich stabilní slug je samostatná identita a N:M membership deklaruje modules[].teams. Roster má právě jeden deklarovaný default; bez rosteru se používá implicitní Team `workspace`, explicitní brandový default může mít jiný slug (ExampleOrg `launchpad`, decision 0048). Hosted vzor <modul>.<team>.<doména> je nahrazený decision 0146 (<app>.<vm>.<org>.lazurio.io v dílně, <app>.<org>.lazurio.io pro produkční workspace aplikace). `productionspace` je v rosteru i membership zakázaný; semantic validator vynucuje default, reference a cross-file shodu (decisions 0040/0041/0062/0063/0067/0125).",
       "type": "array",
       "items": {
         "type": "object",
@@ -586,8 +586,8 @@
           },
           "path": {
             "type": "string",
-            "description": "Fyzická složka modulu uvnitř Organizace. Kanonicky `workspace/<repo-name>` (modul v pracovní vrstvě) nebo `productionspace/<repo-name>` (org-level repo mimo workspace, decision 0041 bod 6). Basename zachovává explicitně deklarovaný zápis názvu repozitáře včetně velkých písmen a podtržítek; nesmí být normalizovaný podle lowercase `slug`. Nové HumanAndMachine mounty používají providerový repo basename přesně, historické aliasy zůstávají validní do explicitní migrace (decision 0125). Prefix `modules/` je ponechán tranzitně pro pre-0041 nested mounty (doctor to flaguje jako migrační TODO). `path` je fyzické umístění a je VĚDOMĚ oddělené od grupování (modules[].teams) — přeřazení modulu mezi Teamy nemění složku (podstata decision 0041).",
-            "pattern": "^(?:(?:workspace|modules)/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(?:/db)?|productionspace/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)$"
+            "description": "Fyzická složka modulu uvnitř Organizace. Kanonicky `workspace/<repo-name>` (modul v pracovní vrstvě) nebo `productionspace/<repo-name>` (org-level repo mimo workspace, decision 0041 bod 6). Basename zachovává explicitně deklarovaný zápis názvu repozitáře včetně velkých písmen a podtržítek; nesmí být normalizovaný podle lowercase `slug`. Nové HumanAndMachine mounty používají providerový repo basename přesně, historické aliasy zůstávají validní do explicitní migrace (decision 0125). Prefix `modules/` je ponechán tranzitně pro pre-0041 nested mounty (doctor to flaguje jako migrační TODO). `path` je fyzické umístění a je VĚDOMĚ oddělené od grupování (modules[].teams) — přeřazení modulu mezi Teamy nemění složku (podstata decision 0041). Hostující Modul jiné Lazurio Organizace je projekce slotu workspace/<home_organization>_GEN3/<repo-name>[/db] i s polem home_organization (DEV-6694, decision 0221).",
+            "pattern": "^(?:(?:workspace|modules)/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(?:/db)?|workspace/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})_GEN3/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(?:/db)?|productionspace/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)$"
           },
           "repo": {
             "type": "string"

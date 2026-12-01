@@ -1,6 +1,6 @@
 ---
 name: lazurio-workstation-install
-description: Nainstaluje, opraví nebo dokončí localhost Lazurio na macOS, Linuxu či Windows včetně toolchainu, GitHub přihlášení, Organization materializace, Launchpadu a finálního Doctor gate. Použij pro novou pracovní Mašinu nebo nedokončený workstation onboarding; nepoužívej pro hosted Buddy/AI Kolega runtime ani běžný update hotového Rootu.
+description: Nainstaluje, opraví nebo dokončí localhost Lazurio na macOS, Linuxu či Windows včetně toolchainu, GitHub přihlášení, Organization materializace, Launchpadu a finálního Doctor gate. Použij pro novou pracovní Mašinu nebo nedokončený workstation onboarding; nepoužívej pro hosted Buddy runtime ani běžný update hotového Rootu.
 ---
 
 # Lazurio workstation install
@@ -9,7 +9,7 @@ description: Nainstaluje, opraví nebo dokončí localhost Lazurio na macOS, Lin
 
 Použij pro fresh instalaci, repair, resume nebo dokončení localhost Lazurio
 na Mašině Kolegy. Cílem je prokázaný funkční stav, ne první diagnostický
-výpis. Hosted Resident, Buddy VPS a Organization User bez lokálního footprintu
+výpis. Hosted Resident, Buddy VPS a Člen Organizace bez lokálního footprintu
 mají jiný lifecycle.
 
 Před první mutací přečti root `AGENTS.md`,
@@ -58,21 +58,21 @@ Při publikačním mandátu pro instalační vady přečti také
    `bun run lazurio -- cli install`. Claude Code je volitelný a kontroluje se
    jen tam, kde je instalovaný.
 5. **Měň jen autorizovanou PATH vrstvu.** Obecný nejmenší mandát dovoluje User
-   `PATH`; nový Builder prompt výslovně povoluje i nezbytný
+   `PATH`; nový prompt pro Builder Mašinu výslovně povoluje i nezbytný
    Machine/system-wide `PATH`, standardní elevation a systémový package
    manager. Přidej canonical instalační adresář, ne
    `.exe`, cache, dočasnou cestu ani worktree; zachovej nesouvisející platné
    položky a odstraň pouze prokázaný stale/shadow záznam téhož nástroje.
    Neobcházej UAC ani správu zařízení.
    Celou instalaci proveď přes background nástroje bez user-facing Terminalu
-   nebo PowerShellu. Po Operátorovi nechtěj kopírovat ani spouštět příkaz;
+   nebo PowerShellu. Po uživateli nechtěj kopírovat ani spouštět příkaz;
    nativní UAC, heslo nebo browser consent vyvolej s lidským vysvětlením.
    Neumí-li harness proces skrýt, vrať přesný blocker místo shellového handoffu.
 6. **Aktivuj nový Codex proces.** Po Windows instalaci nebo upgradu nástroje či
    změně persistentního `PATH` obnov Machine + User hodnoty jen dočasně pro
    dokončení právě rozpracované atomické operace. Potom v chatu ulož přesný
    resume bod a, umí-li to harness bezpečně, úplně relaunchnuj Codex sám;
-   jinak nech Operátora pouze zavřít a znovu otevřít grafickou aplikaci Codex.
+   jinak nech uživatele pouze zavřít a znovu otevřít grafickou aplikaci Codex.
    Pokračuj v obnoveném threadu jako nová Task Agent relace.
    Nový terminál nebo child proces otevřený ze starého Codexu není acceptance,
    protože může dál dědit staré prostředí rodiče. Až z relaunchnutého Codexu
@@ -84,22 +84,26 @@ Při publikačním mandátu pro instalační vady přečti také
    `gh auth login --hostname github.com --git-protocol ssh --web` bez
    `--clipboard`. Krátkodobý user-facing ověřovací (device) kód a
    `https://github.com/login/device` vypiš jen do aktuálního soukromého chatu
-   a nech Operátora dokončit osobní web krok. Kód nikdy nekopíruj do schránky,
+   a nech uživatele dokončit osobní web krok. Kód nikdy nekopíruj do schránky,
    issue, repozitáře ani trvalého diagnostického logu; interní OAuth
    `device_code`, access token a privátní klíč nikdy nevypisuj. Nový ed25519
    klíč a upload jeho veřejné části proveď pouze s
    explicitním access mandátem. API login není transportní důkaz; před
    materializací musí projít exact `git ls-remote` cílového root repa a branche.
-8. **Odděl ownera od Buildera.** Organization owner ověří jednorázovou GitHub
-   App aktivaci přes immutable Organization ID. Běžný Builder owner gate
-   neopakuje a použije `lazurio organization install <login> --role builder
-   --json`; Steward Mašina použije `--role steward --json`. Obě role vyloučí
-   deklarované restricted sloty a jejich descendants bez provider operace
-   (`excluded_by_role_scope`) a vyloučený slot nikdy nevydávají za access
-   blocker. Aktuální CLI nepřijímá `--role admin`; owner/admin stav dokazuj
-   živými GitHub právy a základní materializaci bez vymyšlené role, která
-   jako jediná materializuje i restricted sloty. Role readiness a owner/admin
-   oprávnění reportuj odděleně.
+8. **Odděl Vlastníka Organizace od Přispěvatele modulu.** Vlastník Organizace
+   ověří jednorázovou GitHub App aktivaci přes immutable Organization ID.
+   Přispěvatel modulu jeho gate neopakuje a použije
+   `lazurio organization install <login> --role module-contributor --json`;
+   Steward Mašina použije `--role module-maintainer --json` pro Správce modulu.
+   Staré hodnoty `builder` a `steward` jsou jen zastaralé aliasy (0234). Obě
+   role vyloučí deklarované restricted sloty a jejich descendants bez provider
+   operace (`excluded_by_role_scope`) a vyloučený slot nikdy nevydávají za
+   access blocker. Aktuální CLI nepřijímá `--role admin`; roli Vlastník nebo
+   Admin Organizace dokazuj živými GitHub právy a základní materializaci bez
+   vymyšlené role, která jako jediná materializuje i restricted sloty.
+   Výsledek instalačního WRITE gate a oprávnění Vlastníka nebo Admina
+   Organizace reportuj odděleně; WRITE gate roli modulu nedokazuje (Správce
+   modulu potřebuje tam, kde repozitář umí branch rules, `maintain`, 0232).
 9. **Opakuj jediný konvergenční tok.** Spusť `lazurio install --json`,
    `lazurio doctor --tool-updates --json`, exact Organization install a finální
    `lazurio doctor`. Required `fail`, `blocked` nebo `incomplete` v uděleném
@@ -111,7 +115,8 @@ Při publikačním mandátu pro instalační vady přečti také
     prohledej otevřené i zavřené duplicity, sanitizuj username, absolutní cesty, secrets,
     Personalspace a Organization data a issue vytvoř nebo doplň pomocí body
     file. U téhož nálezu se znovu neptej. Transient nebo domněnku nepublikuj;
-    issue bez dalšího mandátu nezavírej, nepřiřazuj ani neprioritizuj.
+    issue bez dalšího mandátu nezavírej ani neprioritizuj a nepřiřazuj,
+    kromě eskalace chybějícího práva (`manual/github-issues.md`).
 11. **Dokonči povrch podle platformy.** Na macOS a Windows podporovanou CLI
     cestou nainstaluj desktop Launchpad. Na Linuxu je desktop instalace
     `not_applicable`, dokud ji CLI nepodporuje; nepředstírej ji ani nevolej

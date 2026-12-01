@@ -38,7 +38,12 @@ autoritu.
 3. Použij existující Mission Control plán jeho vlastníka a worktree založ
    kanonickou lane `bun run worktrees:create -- --plan <KOD-XXXX>` — odvodí
    basename z kanonického plan souboru, založí branch z čerstvého
-   `origin/main` a vygeneruje schema-validní sidecar. Create lane vyhledá exact
+   `origin/main` a vygeneruje schema-validní sidecar. Jeden worktree patří
+   jednomu pull requestu, ne celému plánu: každý další pull request téhož
+   plánu založ s `--name <kebab-case>` (vznikne `<KOD-XXXX>-<name>` s branchí
+   `agent/<KOD-XXXX>-<name>` a vlastním sidecarem téhož plánu), takže
+   souběžná vlákna na sebe nečekají a práci nikdo nepřikládá do cizího PR.
+   Sourozenecký worktree mimo create lane nezakládej. Create lane vyhledá exact
    kód plánu v připojených
    `organizations/*/mission-control/db`; přijme právě jednu shodu a při nule
    nebo více shodách failne. Připojenou Organization lze výslovně zvolit
@@ -54,11 +59,22 @@ autoritu.
    origin a runtime Organization manifest tvoří jednu identitu. Personalspace,
    Productionspace, repository-db, moduly, traversal a libovolná externí cesta
    jsou v této úzké lane odmítnuté. Worktree cesta je výhradně
-   `<owner-repo>/.worktrees/root/<canonical-plan-basename>/`;
-   basename je název kanonického plan souboru bez `.yaml`. Branch obsahuje
-   kód plánu. Vlastník edit checkoutu a vlastník Mission Control plánu smějí
-   být dvě různé Organizace; sidecar drží obě identity a plán se nekopíruje.
-4. Sidecar `<canonical-plan-basename>.worktree.json` (schema
+   `<owner-repo>/.worktrees/root/<environment-id>/`; Environment ID je název
+   kanonického plan souboru bez `.yaml`, nebo `<KOD-XXXX>-<name>` z `--name`.
+   Branch obsahuje kód plánu. Vlastník edit checkoutu a vlastník Mission
+   Control plánu smějí být dvě různé Organizace; sidecar drží obě identity
+   a plán se nekopíruje.
+   Review cizího pull requestu, ve kterém nic neměníš, založ
+   `bun run worktrees:review -- <PR URL>`: vznikne odpojený checkout
+   přesného headu v `.worktrees/review/<repo>-pr-<číslo>/` a sidecar, který
+   jmenuje plán pull requestu (z jeho branche nebo titulku), URL a head.
+   Worktree tak patří plánu jako každý jiný, ale Mission Control Organizace,
+   které plán patří, připojený být nemusí. Po verdiktu ho smaž
+   `bun run worktrees:review -- --remove <PR URL>`. Inventura ho vede jako
+   `review` a odmítne ho bez sidecaru, na branchi nebo mimo reviewovaný head.
+   Když v pull requestu začneš měnit, jde to přes create lane jako každá jiná
+   změna.
+4. Sidecar `<environment-id>.worktree.json` (schema
    `companiesascode.worktree.v1`) generuje create lane — zkontroluj ho,
    nevytvářej podruhé a nepřepisuj odvozená identity/path pole; doplň jen
    to, co skript nemohl bezpečně odvodit: `last_touched`, PR URL, purpose
@@ -83,10 +99,10 @@ autoritu.
 7. Ještě před otevřením nebo předáním PR napiš rozhodnutelný popis: motivaci a
    relevantní souvislosti, cílový stav a přínos merge, skutečný rozsah včetně
    vědomě vynechaných částí, ověření a zbývající rizika, blokery či navazující
-   kroky. Steward nesmí být nucen odvozovat „proč" jen z diffu. Popis po změně
-   scope, rebase nebo zásadním review nálezu srovnej se skutečným HEADem a
-   Mission Control plánem; samotný seznam souborů, commitů nebo testů není
-   dokončený handoff.
+   kroky. Reviewer ani Správce modulu nesmí být nucen odvozovat „proč" jen z
+   diffu. Popis po změně scope, rebase nebo zásadním review nálezu srovnej se
+   skutečným HEADem a Mission Control plánem; samotný seznam souborů, commitů
+   nebo testů není dokončený handoff.
 8. Před každým pushem PR branche spusť preflight s cwd v edit worktree.
    `bun run pr:preflight` použij jen tehdy, když tento script deklaruje vlastní
    root `package.json` editovaného repa. U nested repa bez něj spusť přímo
@@ -97,19 +113,32 @@ autoritu.
    zopakuj validace a gate; přepsanou branch pushni pouze příkazem s exact
    `--force-with-lease`, který gate vypíše. Po pushi ověř na GitHubu PR base
    `main`, exact head, mergeability a checks.
+   Při rebase i merge drž tři pravidla:
+   - Konflikt řeš po jednotlivých úsecích. Na konfliktní soubor nikdy
+     nepoužij `git checkout --ours/--theirs <soubor>`: tiše zahodí i čisté
+     změny druhé strany v tomto souboru. Konflikt obnovíš
+     `git checkout -m <soubor>` a upravíš jen sporné úseky.
+   - Než branch přepíšeš, ověř každý commit, který z ní zmizí
+     (`git log <nový-head>..<starý-head>`): rozhoduje historie, ne jen
+     výsledný strom.
+   - Text pro `gh` (popis PR, komentář, review, issue) předávej souborem
+     (`--body-file`, `-F`), nikdy v uvozovkách na příkazové řádce: backticky
+     v textu shell spustí jako příkazy.
 9. Commituj a pushuj do PR branche průběžně — po každém uzavřeném pracovním
-   kroku, nejpozději před každou odpovědí Operátorovi, která ohlašuje stav
+   kroku, nejpozději před každou odpovědí uživateli, která ohlašuje stav
    práce. Po prvním pushi branch hned otevři PR proti správné base branchi
-   jako GitHub Draft PR. Pokud Operátor výslovně zakázal PR otevřít,
-   nepokračuj za hranici lokálního experimentu a před dalším pushem nebo
-   koncem práce si vyžádej rozhodnutí: Draft zahodit, nebo PR povolit —
-   samotná remote branch bez PR není přípustná náhrada.
-   Jakmile je práce hotová a ověřená, přepni PR na Ready for review
-   sám, ještě před handoffem — Ready není Publikace, říká jen „připraveno
-   ke kontrole"; hotová práce nezůstává viset jako GitHub Draft. Remote
-   branch bez PR není dokončený handoff: snadno zapadne, Steward ji nemusí
-   vidět a další agent ji nemusí převzít. Rozdělaná práce, která existuje
-   jen lokálně, je porušení disciplíny (decisions 0103/0112).
+   jako GitHub Draft PR. Kde plán repozitáře Draft PR neumí (soukromé
+   repozitáře na GitHub Free), otevři běžný PR a do popisu napiš, že je
+   rozpracovaný. Pokud uživatel výslovně zakázal PR otevřít, nepokračuj za
+   hranici lokálního experimentu a před dalším pushem nebo koncem práce si
+   nástrojem na otázky vyžádej rozhodnutí: práci zahodit, nebo PR povolit —
+   samotná remote branch bez PR není přípustná náhrada. Jakmile je práce
+   hotová a ověřená, přepni PR na Ready for review sám, ještě před handoffem —
+   Ready není Publikace, říká jen „připraveno ke kontrole"; hotová práce
+   nezůstává viset jako GitHub Draft. Remote branch bez PR není dokončený
+   handoff: snadno zapadne, Správce modulu ji nemusí vidět a další agent ji
+   nemusí převzít. Rozdělaná práce, která existuje jen lokálně, je porušení
+   disciplíny (decisions 0103/0112).
 10. Při pauze, blockeru, předání a před koncem agentního běhu aktualizuj
    `last_touched`, conversation origin aktuálního writera a recovery handoff.
    Při obnově práce lze podle lokálního vodítka dohledat původní chat, ale před
@@ -120,27 +149,38 @@ autoritu.
    něm pokládej otázku na Publikaci.
 12. Handoff veď průvodcovsky (decisions 0103/0112): závěrečná zpráva začíná
    standardizovaným handoff blokem (PR URL, base, exact HEAD, lidské
-   shrnutí, ověření, odkaz na aplikaci běžící z worktree) a končí
-   standardizovanou dvojotázkou „Mám změny Publikovat vaším jménem? Nebo mám
-   požádat jiného Kolegu o kontrolu a Publikaci?" — volbu vždy nabídni,
-   nedomýšlej ji za Operátora. Na týmovém Environmentu místo dvojotázky
-   polož otázku „Komu mám říct, aby tyhle změny publikoval?", nikdy
-   nemerguj (ani na „Publikuj") a pokračuj předáním níže (decision 0148,
-   dodatek z 2026-10-05). Před otázkou zjisti
-   živá GitHub práva Operátora a řiď se jimi, ne textovým labelem role —
+   shrnutí, ověření, odkaz na aplikaci běžící z worktree), který zůstává
+   textem zprávy. Pod ním polož nástrojem na otázky (decision 0211)
+   standardizovanou dvojotázku „Mám změny Publikovat vaším jménem? Nebo mám
+   požádat jiného Kolegu o kontrolu a Publikaci?" — obě volby vždy nabídni,
+   žádnou neoznačuj jako doporučenou a nedomýšlej volbu za uživatele. Na
+   týmovém Environmentu místo dvojotázky polož stejně nástrojem otázku
+   „Komu mám říct, aby tyhle změny publikoval?", nikdy nemerguj (ani na
+   „Publikuj") a pokračuj předáním níže (decision 0148, dodatek
+   z 2026-10-05). Bez nástroje na otázky se zeptej textem s očíslovanými
+   volbami a napiš, že čekáš na odpověď. Před otázkou zjisti
+   živá GitHub práva uživatele a řiď se jimi, ne textovým labelem role —
    např. `gh api repos/<owner>/<repo> --jq .permissions`,
    `gh api repos/<owner>/<repo>/branches/<base>/protection`,
    `gh repo view <owner>/<repo> --json
    rebaseMergeAllowed,squashMergeAllowed,mergeCommitAllowed`,
-   `gh pr view <číslo> --json mergeable,mergeStateStatus,reviewDecision`.
-   Po explicitním „Publikuj" v threadu PR mergni metodou, kterou repozitář
-   povoluje (při více povolených je default rebase, pokud Organizace ve svém
+   `gh pr view <číslo> --json headRefOid,mergeable,mergeStateStatus,reviewDecision`.
+   `reviewDecision` sám schválení aktuálního obsahu nedokazuje: GitHub
+   ponechá staré schválení i po novém commitu, pokud repozitář stará
+   schválení nezahazuje. Požadované schválení musí patřit přesnému headu,
+   tedy `commit_id` review z
+   `gh api repos/<owner>/<repo>/pulls/<číslo>/reviews` se rovná
+   `headRefOid`.
+   Když uživatel v threadu zvolí Publikaci (v nástroji na otázky nebo
+   explicitním „Publikuj"), PR mergni metodou, kterou repozitář
+   povoluje, a to přes `gh pr merge <číslo> --<metoda> --match-head-commit
+   <headRefOid>`, aby se mergnul právě ověřený head (při více povolených je default rebase, pokud Organizace ve svém
    `AGENTS.md` nedeklaruje jinak; synchronizaci šablony slučuj merge commitem
    až po ověření `git merge-base --is-ancestor <commit šablony> <head>` a
    povoleného merge commitu, jinak nesluč a nahlas to — decision 0174), v primárním checkoutu spusť
    `lazurio update`, potom `bun run doctor:task` a pokračuj cleanup guardy
-   v kroku 13. Když Operátor zvolí předání, nebo mu GitHub merge
-   nedovoluje, vyžádej review Kolegy, kterého Operátor zvolil, PR mu zároveň
+   v kroku 13. Když uživatel zvolí předání, nebo mu GitHub merge
+   nedovoluje, vyžádej review Kolegy, kterého uživatel zvolil, PR mu zároveň
    přiřaď a @zmínkou mu výslovně předej odpovědnost za dotažení
    (`gh pr edit --add-reviewer <login> --add-assignee <login>` + komentář PR).
    Reviewer request znamená kontrolu; assignee je owner další práce. Když
@@ -156,17 +196,24 @@ autoritu.
    nebo ji předá dalšímu oprávněnému assignee s konkrétním stavem. Assignment
    nevytváří GitHub práva ani neobchází review a branch rules. Samostatný
    Release, infra apply a změny přístupů mají vlastní podmínky.
-   Pokud Operátor nikoho neurčil, požádej ho o volbu
-   — Stewarda použij bez další otázky jen tehdy, když ho jako výchozí
-   rozhodující osobu určuje politika repa. Předej Operátorovi, kdo teď
+   Pokud uživatel nikoho neurčil, polož mu volbu nástrojem na otázky
+   — Správce modulu použij bez další otázky jen tehdy, když ho jako výchozí
+   rozhodující osobu určuje politika repa. Předej uživateli, kdo teď
    dotažení vlastní. Merge neobcházej ani na
    opakovanou žádost — GitHub ho fyzicky blokuje. Bez zelené PR zůstává
    otevřený a nic se neděje.
 13. Worktree odstraň jen když je clean včetně untracked souborů, nemá
-   local-only commit, exact HEAD je na remote, PR je merged nebo explicitně
-   abandoned se snapshotem, runtime ho nepoužívá a neexistuje aktivní writer.
+   local-only commit, exact HEAD je na remote (živá branch,
+   `refs/pull/<číslo>/head` nebo předek čerstvého `origin/main`), jeho PR je
+   merged nebo explicitně abandoned se snapshotem, runtime ho nepoužívá
+   a neexistuje aktivní writer. Rozhoduje PR worktree, ne stav Mission
+   Control plánu: worktree mergnutého PR ukliď hned, i když plán dál běží
+   v jiných worktrees.
    Pak použij owner repo `git worktree remove <path>` a `git worktree prune`;
-   sidecar smaž až potom.
+   sidecar smaž až potom. Než smažeš remote branch mergnutého PR, přesuň
+   pull requesty, které na ní stojí, na `main`
+   (`gh pr edit <číslo> --base main`); smazání branche (třeba přes refs API)
+   by je jinak mohlo zavřít.
 14. Plošné `rm -rf`, `--force`, `git branch -D` a automatické mazání podle stáří
    nejsou běžný cleanup. Nesplněný guard se předává konkrétně.
 
@@ -174,6 +221,8 @@ autoritu.
 
 ```bash
 bun run worktrees:create -- --plan <KOD-XXXX> --dry-run
+# každý další pull request téhož plánu má vlastní worktree:
+bun run worktrees:create -- --plan <KOD-XXXX> --name <kebab-case> --dry-run
 bun run worktrees:create -- --plan <KOD-XXXX> --repository organizations/<Org-mount> --dry-run
 # pouze pro výslovný výběr připojené Organization; běžně se objeví automaticky:
 MISSION_CONTROL_AUTHORITY_ROOT=<organization-root-or-db> bun run worktrees:create -- --plan <KOD-XXXX> --dry-run

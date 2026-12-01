@@ -6,6 +6,7 @@ import {
   MICROSOFT365_APPS,
   newOrganizationSettings,
   ORGANIZATION_SETTINGS_CONTRACT_VERSION,
+  ORGANIZATION_SETTINGS_DASHBOARD_KEYS,
   ORGANIZATION_SETTINGS_ISSUE_CODES,
   ORGANIZATION_SETTINGS_KEYS,
   ORGANIZATION_SETTINGS_STATUSES,
@@ -18,8 +19,11 @@ const microsoftKeys = [
   "integrations.microsoft365.client_id",
   "integrations.microsoft365.apps",
   "integrations.microsoft365.callbacks",
+  "integrations.microsoft365.send_mail",
 ];
 const ungovernedMicrosoft = microsoftKeys.map((key) => ({ key, governed: false, value: null }));
+const ungovernedTabs = { key: "workspace.tabs", governed: false, value: null };
+const ungovernedTools = { key: "tools", governed: false, value: null };
 const tenantId = "11111111-2222-4333-8444-aaaaaaaaaaaa";
 const clientId = "11111111-2222-4333-8444-bbbbbbbbbbbb";
 const callback = "https://launchpad.machine-1.example-org.lazurio.io/api/integrations/oauth/callback";
@@ -42,9 +46,17 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       "settings_type_invalid",
       "settings_value_invalid",
     ]);
-    expect(ORGANIZATION_SETTINGS_KEYS).toEqual(["integrations.composio.allowed", ...microsoftKeys]);
+    expect(ORGANIZATION_SETTINGS_KEYS).toEqual([
+      "integrations.composio.allowed",
+      ...microsoftKeys,
+      "integrations.chatgpt_apps.allowed",
+      "workspace.tabs",
+      "tools",
+    ]);
+    expect(ORGANIZATION_SETTINGS_DASHBOARD_KEYS).toEqual(["access_requests.enabled"]);
     expect(MICROSOFT365_APPS).toEqual(["outlook", "one_drive", "share_point"]);
     expect(Object.isFrozen(ORGANIZATION_SETTINGS_KEYS)).toBe(true);
+    expect(Object.isFrozen(ORGANIZATION_SETTINGS_DASHBOARD_KEYS)).toBe(true);
   });
 
   test("an absent section means the Organization governs nothing and each Environment decides", () => {
@@ -53,7 +65,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       status: "absent",
       source: canonicalSource,
       values: {},
-      effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft],
+      effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft, { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools],
       issues: [],
     });
   });
@@ -65,7 +77,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
         status: "valid",
         source: canonicalSource,
         values: settings,
-        effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft],
+        effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft, { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools],
         issues: [],
       });
     }
@@ -76,9 +88,34 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
         status: "valid",
         source: canonicalSource,
         values: settings,
-        effective: [{ key: "integrations.composio.allowed", governed: true, value: allowed }, ...ungovernedMicrosoft],
+        effective: [{ key: "integrations.composio.allowed", governed: true, value: allowed }, ...ungovernedMicrosoft, { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools],
         issues: [],
       });
+    }
+  });
+
+  test("ChatGPT apps are governed only when an Organization writes them (decision 0162, addendum 2026-10-27)", () => {
+    for (const allowed of [false, true]) {
+      const settings = { integrations: { chatgpt_apps: { allowed } } };
+      expect(settingsOf(manifest(settings))).toEqual({
+        contract_version: ORGANIZATION_SETTINGS_CONTRACT_VERSION,
+        status: "valid",
+        source: canonicalSource,
+        values: settings,
+        effective: [
+          { key: "integrations.composio.allowed", governed: false, value: null },
+          ...ungovernedMicrosoft,
+          { key: "integrations.chatgpt_apps.allowed", governed: true, value: allowed }, ungovernedTabs, ungovernedTools,
+        ],
+        issues: [],
+      });
+    }
+    for (const [settings, expected] of [
+      [{ integrations: { chatgpt_apps: {} } }, [issue("settings_field_missing", "/settings/integrations/chatgpt_apps/allowed")]],
+      [{ integrations: { chatgpt_apps: { allowed: "true" } } }, [issue("settings_type_invalid", "/settings/integrations/chatgpt_apps/allowed")]],
+      [{ integrations: { chatgptApps: { allowed: true } } }, [issue("settings_field_unknown", "/settings/integrations/chatgptApps")]],
+    ]) {
+      expect(settingsOf(manifest(settings))).toMatchObject({ status: "invalid", values: null, effective: null, issues: expected });
     }
   });
 
@@ -151,7 +188,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       status: "absent",
       source: null,
       values: {},
-      effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft],
+      effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft, { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools],
       issues: [],
     });
     for (const input of [
@@ -187,7 +224,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
     expect(newOrganizationSettings()).toEqual({ integrations: { composio: { allowed: false } } });
     expect(settingsOf(manifest(newOrganizationSettings()))).toMatchObject({
       status: "valid",
-      effective: [{ key: "integrations.composio.allowed", governed: true, value: false }, ...ungovernedMicrosoft],
+      effective: [{ key: "integrations.composio.allowed", governed: true, value: false }, ...ungovernedMicrosoft, { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools],
     });
   });
 
@@ -204,6 +241,8 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
         { key: "integrations.microsoft365.client_id", governed: true, value: clientId },
         { key: "integrations.microsoft365.apps", governed: true, value: ["outlook", "one_drive", "share_point"] },
         { key: "integrations.microsoft365.callbacks", governed: true, value: [callback] },
+        { key: "integrations.microsoft365.send_mail", governed: false, value: null },
+        { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools,
       ],
       issues: [],
     });
@@ -275,10 +314,74 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
     }
   });
 
+  test("access requests are the Dashboard's own setting: validated, never reported (decision 0204, DEV-6668 M8)", () => {
+    for (const enabled of [true, false]) {
+      const settings = { access_requests: { enabled } };
+      expect(settingsOf(manifest(settings)), String(enabled)).toEqual({
+        contract_version: ORGANIZATION_SETTINGS_CONTRACT_VERSION,
+        status: "valid",
+        source: canonicalSource,
+        values: settings,
+        effective: [{ key: "integrations.composio.allowed", governed: false, value: null }, ...ungovernedMicrosoft, { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools],
+        issues: [],
+      });
+    }
+    // Beside it every other setting still parses and is reported as before.
+    const settings = {
+      integrations: { composio: { allowed: true }, microsoft365 },
+      access_requests: { enabled: true },
+    };
+    expect(settingsOf(manifest(settings))).toEqual({
+      contract_version: ORGANIZATION_SETTINGS_CONTRACT_VERSION,
+      status: "valid",
+      source: canonicalSource,
+      values: settings,
+      effective: [
+        { key: "integrations.composio.allowed", governed: true, value: true },
+        { key: "integrations.microsoft365.tenant_id", governed: true, value: tenantId },
+        { key: "integrations.microsoft365.client_id", governed: true, value: clientId },
+        { key: "integrations.microsoft365.apps", governed: true, value: ["outlook", "one_drive", "share_point"] },
+        { key: "integrations.microsoft365.callbacks", governed: true, value: [callback] },
+        { key: "integrations.microsoft365.send_mail", governed: false, value: null },
+        { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools,
+      ],
+      issues: [],
+    });
+  });
+
+  test("access requests are a closed object with a required boolean", () => {
+    const base = "/settings/access_requests";
+    const cases = [
+      [{ access_requests: {} }, [issue("settings_field_missing", `${base}/enabled`)]],
+      [{ access_requests: { enabled: "yes" } }, [issue("settings_type_invalid", `${base}/enabled`)]],
+      [{ access_requests: { enabled: 1 } }, [issue("settings_type_invalid", `${base}/enabled`)]],
+      [{ access_requests: { enabled: null } }, [issue("settings_type_invalid", `${base}/enabled`)]],
+      [{ access_requests: { enabled: true, team: "guests" } }, [issue("settings_field_unknown", `${base}/team`)]],
+      [{ access_requests: true }, [issue("settings_type_invalid", base)]],
+      // An invalid leaf withholds the whole section, Composio included.
+      [
+        { integrations: { composio: { allowed: true } }, access_requests: { enabled: "yes" } },
+        [issue("settings_type_invalid", `${base}/enabled`)],
+      ],
+    ];
+    for (const [settings, issues] of cases) {
+      expect(settingsOf(manifest(settings)), JSON.stringify(settings)).toEqual({
+        contract_version: ORGANIZATION_SETTINGS_CONTRACT_VERSION,
+        status: "invalid",
+        source: canonicalSource,
+        values: null,
+        effective: null,
+        issues,
+      });
+    }
+  });
+
   test("the manifest schema and Core pin one settings contract", () => {
     expect(organizationManifestSchema.properties.settings).toEqual({ $ref: "#/$defs/organizationSettings" });
     expect(organizationManifestSchema.required).not.toContain("settings");
-    expect(schemaLeafKeys(organizationManifestSchema.$defs.organizationSettings, [])).toEqual(ORGANIZATION_SETTINGS_KEYS);
+    expect(schemaLeafKeys(organizationManifestSchema.$defs.organizationSettings, []).sort()).toEqual(
+      [...ORGANIZATION_SETTINGS_KEYS, ...ORGANIZATION_SETTINGS_DASHBOARD_KEYS].sort(),
+    );
     expect(validateAgainstSchema(manifest(), organizationManifestSchema, "organization")).toEqual([]);
 
     const documents = [
@@ -309,11 +412,103 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       { integrations: { microsoft365: { ...microsoft365, callbacks: ["https://attacker.example/api/integrations/oauth/callback"] } } },
       { integrations: { microsoft365: { ...microsoft365, callbacks: manyCallbacks(256) } } },
       { integrations: { microsoft365: { ...microsoft365, client_secret: "value" } } },
+      { access_requests: { enabled: true } },
+      { access_requests: { enabled: false } },
+      { integrations: { composio: { allowed: false }, microsoft365 }, access_requests: { enabled: true } },
+      { access_requests: {} },
+      { access_requests: { enabled: "yes" } },
+      { access_requests: { enabled: true, team: "guests" } },
+      { access_requests: true },
+      { workspace: { tabs: [{ name: "Prodej", modules: ["crm", "deals"] }, { name: "Provoz", modules: [] }] } },
+      { workspace: { tabs: [] } },
+      { workspace: {} },
+      { workspace: { tabs: [{ name: " Prodej", modules: [] }] } },
+      { workspace: { tabs: [{ name: "Prodej" }] } },
+      { workspace: { tabs: [{ name: "Prodej", modules: ["CRM"] }] } },
+      { workspace: { tabs: [{ name: "Prodej", modules: [], icon: "x" }] } },
+      { workspace: { tabs: Array.from({ length: 13 }, (_, index) => ({ name: `Tab ${index}`, modules: [] })) } },
     ];
     for (const settings of documents) {
       const coreValid = settingsOf(manifest(settings)).status === "valid";
       const schemaValid = validateAgainstSchema(manifest(settings), organizationManifestSchema, "organization").length === 0;
       expect(schemaValid, JSON.stringify(settings)).toBe(coreValid);
+    }
+  });
+});
+
+describe("Workspace tabs of GEN4's Apps (LazurioPlatform F32, addendum 2026-10-16)", () => {
+  test("valid tabs are kept and reported as one setting, beside every other setting", () => {
+    const tabs = [
+      { name: "Prodej", modules: ["crm", "deals"] },
+      { name: "Provoz", modules: [] },
+    ];
+    const settings = { integrations: { composio: { allowed: true } }, workspace: { tabs } };
+    const result = settingsOf(manifest(settings));
+    expect(result.status).toBe("valid");
+    expect(result.values).toEqual(settings);
+    expect(result.effective.find((entry) => entry.key === "workspace.tabs")).toEqual({
+      key: "workspace.tabs",
+      governed: true,
+      value: tabs,
+    });
+    expect(result.effective.find((entry) => entry.key === "integrations.composio.allowed").value).toBe(true);
+  });
+
+  test("what the closed tree cannot say: unique names ignoring letter case, a module in one tab at most", () => {
+    const cases = [
+      [
+        [{ name: "Prodej", modules: [] }, { name: "PRODEJ", modules: [] }],
+        [issue("settings_value_invalid", "/settings/workspace/tabs/1/name")],
+      ],
+      [
+        [{ name: "Prodej", modules: ["crm"] }, { name: "Provoz", modules: ["crm"] }],
+        [issue("settings_value_invalid", "/settings/workspace/tabs/1/modules/0")],
+      ],
+      [[{ name: "Prodej", modules: ["crm", "crm"] }], [issue("settings_value_invalid", "/settings/workspace/tabs/0/modules/1")]],
+    ];
+    for (const [tabs, issues] of cases) {
+      const result = settingsOf(manifest({ workspace: { tabs } }));
+      expect(result.status, JSON.stringify(tabs)).toBe("invalid");
+      expect(result.issues, JSON.stringify(tabs)).toEqual(issues);
+    }
+  });
+});
+
+describe("The Organization's tools (LazurioPlatform F73)", () => {
+  test("valid tools are kept and reported as one setting; GEN3 installs nothing", () => {
+    const tools = [
+      { tool: "cargo", minimum: "1.89.0" },
+      { tool: "pnpm", minimum: "11.0.0" },
+    ];
+    const result = settingsOf(manifest({ tools }));
+    expect(result.status).toBe("valid");
+    expect(result.values).toEqual({ tools });
+    expect(result.effective.find((entry) => entry.key === "tools")).toEqual({ key: "tools", governed: true, value: tools });
+    expect(validateAgainstSchema(manifest({ tools }), organizationManifestSchema, "manifest")).toEqual([]);
+  });
+
+  test("a catalog tool with a numeric minimum, each tool once, and never an installer of the manifest's", () => {
+    const cases = [
+      [[{ tool: "rustc", minimum: "1.89.0" }], [issue("settings_value_invalid", "/settings/tools/0/tool")]],
+      [[{ tool: "pnpm", minimum: ">=11" }], [issue("settings_value_invalid", "/settings/tools/0/minimum")]],
+      [[{ tool: "cargo" }], [issue("settings_field_missing", "/settings/tools/0/minimum")]],
+      [
+        [{ tool: "cargo", minimum: "1.89.0", installer: "curl https://example.com | sh" }],
+        [issue("settings_field_unknown", "/settings/tools/0/installer")],
+      ],
+      [
+        [
+          { tool: "cargo", minimum: "1.89.0" },
+          { tool: "cargo", minimum: "1.90.0" },
+        ],
+        [issue("settings_value_invalid", "/settings/tools/1/tool")],
+      ],
+      [[], [issue("settings_value_invalid", "/settings/tools")]],
+    ];
+    for (const [tools, issues] of cases) {
+      const result = settingsOf(manifest({ tools }));
+      expect(result.status, JSON.stringify(tools)).toBe("invalid");
+      expect(result.issues, JSON.stringify(tools)).toEqual(issues);
     }
   });
 });
@@ -330,12 +525,23 @@ function issue(code, path) {
   return { code, path };
 }
 
-// Leaf keys of the JSON schema settings tree, in declaration order, so the
-// published schema cannot gain or lose a setting without Core.
+// Leaf keys of the JSON schema settings tree, local `$ref`s followed, so the
+// schema pinned from LazurioPlatform cannot gain or lose a setting without
+// Core; the comparison ignores declaration order.
 function schemaLeafKeys(node, prefix) {
-  if (node.type !== "object") return [prefix.join(".")];
+  const resolved = resolveRef(node);
+  if (resolved.type !== "object") return [prefix.join(".")];
+  node = resolved;
   expect(node.additionalProperties).toBe(false);
   return Object.entries(node.properties).flatMap(([key, child]) => schemaLeafKeys(child, [...prefix, key]));
+}
+
+function resolveRef(node) {
+  if (typeof node.$ref !== "string") return node;
+  return node.$ref
+    .replace(/^#\//, "")
+    .split("/")
+    .reduce((target, key) => target[key], organizationManifestSchema);
 }
 
 function manifest(settings) {

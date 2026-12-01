@@ -8,7 +8,7 @@ převezme Dashboard „Nový Modul“.
 
 ## Kdy použít
 
-- Operátor chce nový Modul Organizace (aplikaci, web, dokumentaci, službu
+- Uživatel chce nový Modul Organizace (aplikaci, web, dokumentaci, službu
   nebo repozitář bez App).
 - Nepoužívej pro převod existujícího Modulu; ten jde přes
   `lazurio module setup` ([module-setup.md](module-setup.md)).
@@ -33,10 +33,10 @@ převezme Dashboard „Nový Modul“.
    ```
 
 4. Commitni `modules.manifest.json` ve worktree Organizace a otevři PR do
-   root repa Organizace. Organization Admin založí privátní GitHub repo
+   root repa Organizace. Admin Organizace založí privátní GitHub repo
    `<github-org>/<slug>` s chráněnou `main`; Modul se do něj pushne
    (`git remote add origin …` a `git push -u origin main`, přesné příkazy
-   vypíše report). Merge slotu je Publikace a patří oprávněnému Operátorovi.
+   vypíše report). Merge slotu je Publikace a patří oprávněnému uživateli.
 5. Před merge rebasuj PR slotu na aktuální `main`.
 6. Po merge slotu `lazurio update` Modul materializuje na každém
    Environmentu. U Modulu s App potom znovu spusť
@@ -94,7 +94,7 @@ i shodně v `[tool.lazurio]` v `pyproject.toml`.
   náhled; `MS-02` pak hlásí chybějící lockfile).
 - `git init` s větví `main` a první commit Modulu (autor z Git konfigurace).
 - Nakonec změří výsledek stejnými kontrolami jako `lazurio module setup`
-  (`MS-01`–`MS-13`) plus kontrakt `lazurio.module.json` a `lazurio.runtime`.
+  (`MS-01`–`MS-14`) plus kontrakt `lazurio.module.json` a `lazurio.runtime`.
 
 Lease se volí pod stejným Organization lockem jako v `lazurio module setup`.
 Selže-li zápis souborů nebo slotu, příkaz složku z tohoto běhu smaže a nic
@@ -161,8 +161,9 @@ generátor nevzniká.
   Modulů, které volající vidí, volitelně `teams[]` roster), `slug`,
   `display_name`, `stack`, `teams[]`, volitelný `port`, `templates`
   (`loadModuleTemplates()` nebo stejná data z vydané verze Core) a
-  `versions` (`bun` z `lazurio/package.json`, `module_kit`, `uv`;
-  výchozí `DEFAULT_SCAFFOLD_VERSIONS`).
+  `versions` (`bun` = `tools.bun.default` z `lazurio/toolchain.json`,
+  `module_kit`, `uv`; výchozí `DEFAULT_SCAFFOLD_VERSIONS`, jehož `uv` je
+  `tools.uv.default` téhož manifestu).
 - **Výstup:** `files[]` (`path`, `content`, volitelně `mode`), přesný `slot`
   pro `modules.manifest.json`, `lease` (nebo `null` u `none`),
   `generated_by_install` (lockfile, který čistá funkce vyrobit neumí),
@@ -180,7 +181,7 @@ generátor nevzniká.
 ## Co záměrně nedělá
 
 - Nezakládá GitHub repo, nepushuje, neotevírá PR a nic nemerguje; to je
-  Publikace, Organization Admin a později Dashboard (úkol 407) přes GitHub
+  Publikace, Admin Organizace a později Dashboard (úkol 407) přes GitHub
   App.
 - Nespouští Launchpad ani App; start přes Launchpad ověřuje
   `lazurio module start` po merge slotu. Python start přes Launchpad přijde

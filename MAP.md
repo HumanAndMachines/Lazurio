@@ -19,7 +19,7 @@ Dnešní podporovaný Source Root:
 ├── AGENTS.md
 ├── launchpad.gen3.json
 ├── organizations/                     # oddělené Organization Git checkouty
-└── personalspace/                     # privátní mount jednoho člověka
+└── personalspace/                     # privátní mount jednoho uživatele
 ```
 
 Dnešní instalace může mít source složku stále pojmenovanou například
@@ -45,7 +45,7 @@ existujícího historického názvu do migrace:
 ├── MAP.md
 ├── AGENTS.md
 ├── manual/
-├── .agents/skills/             # základní postupy pro Buddy a AI kolegy
+├── .agents/skills/             # základní postupy pro agenty a Buddyho
 ├── lazurio/                    # Lazurio CLI v0: context, Doctor, update, install a scoped search
 ├── launchpad/
 ├── Launchpad.command
@@ -85,13 +85,13 @@ pracovní Root.
   v `lazurio/migrations/organization-manifest/`). Drží Organization-wide pravidla včetně poolu
   pro přidělování nových portů. Přesný port vlastní každý Modul ve svém
   `lazurio.module.json`; globální registr neexistuje.
-- `launchpad/` — vývojový povrch pro Buildery. Objevuje Organizace, Teamy a
+- `launchpad/` — vývojový povrch pro Přispěvatele modulů. Objevuje Organizace, Teamy a
   Moduly, spouští aplikace z `main` i worktrees a ukazuje read-only
   productionspace. Dlaždice Guide odkazuje na lokalizovanou část veřejné
   dokumentace na `documentation.lazurio.ai`; Launchpad její obsah neduplikuje.
-  Admin konfigurace a produkční aplikace patří do Lazurio Dashboardu.
-- `guide/` — sdílený netechnický onboarding kurz (26 lekcí) do práce s digitální kanceláří a AI kolegy; technická cesta „mapa systému“ (Launchpad root, Organizace, workspace, productionspace, personalspace) je plánovaná budoucí část, do té doby tato témata drží MAP.md a `manual/`
-- Lazurio Dashboard — v1 spike lokální mount (`dashboard/`) byl z rootu odstraněn i s launchery a Dock ikonou; aktuální Dashboard spike žije v privátním repu (v2 reference). Zůstává hostovaným surfacem pro Admin Organizace (billing, plány, přístupy, konfigurace, Buddy policies) a vstupem Uživatele Organizace (Organization User) do produkčních aplikací (decision 0047/0048 v manual/decision-register.md)
+  Konfigurace Admina Organizace a produkční aplikace patří do Lazurio Dashboardu.
+- `guide/` — sdílený netechnický onboarding kurz (26 lekcí) do práce s digitální kanceláří a AI agenty; technická cesta „mapa systému“ (Launchpad root, Organizace, workspace, productionspace, personalspace) je plánovaná budoucí část, do té doby tato témata drží MAP.md a `manual/`
+- Lazurio Dashboard — v1 spike lokální mount (`dashboard/`) byl z rootu odstraněn i s launchery a Dock ikonou; aktuální Dashboard spike žije v privátním repu (v2 reference). Zůstává hostovaným surfacem pro Admina Organizace (billing, plány, přístupy, konfigurace, Buddy policies) a vstupem Členů Organizace do produkčních aplikací (decision 0047/0048 v manual/decision-register.md)
 - `manual/` — technický maintenance manuál Launchpad rootu
 - `manual/module-standard.md` — Lazurio Module Standard (decision 0171): jak Modul vypadá, startuje, na čem stojí a jak vzniká; konformance `lazurio module setup`, skill `.agents/skills/lazurio-module-standard/`
 - `manual/mission-control-trusted-builder-smoke.md` — živý cross-Lazurio audit GitHub-only writeru, root pointerů a progresivního `trusted-process` / `provider-enforced` režimu
@@ -106,10 +106,7 @@ pracovní Root.
   locale projekce Root-owned dlouhých dokumentů, evaly a deterministický build
   non-Git Lazurio Rootu; sdílený produkt se sem nekopíruje do druhého `common/`
   stromu.
-- `provisioning/` — source-only operator plane pro přípravu Resident Mašiny;
-  do výsledného Lazurio Rootu se nebalí a atomický install/update/rollback
-  deleguje na verzovaný resident lifecycle.
-- `.agents/skills/` — základní opakovatelné postupy pro Buddy a AI kolegy
+- `.agents/skills/` — základní opakovatelné postupy pro agenty a Buddyho
 - `organizations/README.md` — vysvětlení mountpointu; jediný trackovaný soubor uvnitř `organizations/` v root repu
 - `organizations/<org>/` — lokální gitignored Organization GEN3 checkout, ideálně podle GitHub organizace
 - Legacy top-level Organization template mount s markerem `company.gen3.json` `organization_kind: "template"` zůstává discovery-kompatibilní, ale nový se nezakládá. Current pracovní checkout podle decision 0127 žije v `organizations/<AdminOrganization>/productionspace/OrganizationTemplate_GEN3`; template nástroje dostávají explicitní cestu a ověřují Git provenienci.
@@ -124,17 +121,19 @@ pracovní Root.
   každý Modul jednou v sekci Workspace a podle Teamů neseskupuje ani neoznačuje
   (decision 0179 s dodatkem z 2026-10-03, LazurioPlatform F32). Hostovaná jména
   aplikací určuje decision 0146: `<app>.<vm>.<org>.lazurio.io` v dílně
-  (hostovaná VM, jen tailnet) a `<app>.<org>.lazurio.io` pro produkční
+  (hostovaná VM, jen tailnet podle decision 0243; referenční Organizace do svého
+  návratu do tailnetu i přes veřejný vstup serveru podle decision 0213) a
+  `<app>.<org>.lazurio.io` pro produkční
   workspace aplikace; starší tvar `<modul>.<team>.<doména>` je nahrazený.
 - `organizations/<org>/productionspace/` — org-level repozitáře dané Organizace, které nejsou workspace moduly (např. firmware, connect, platformní runtime nebo pracovní template checkout); každé repo si definuje vlastní pravidla a Doctor u nich vynucuje jen bezpečné minimum (decisions 0041 a 0127 v manual/decision-register.md)
 - `personalspace/` — privátní osobní repo mimo GitHub organizace; cílově obsahuje privátní moduly a per-user/per-colleague aplikace včetně GBrain rozhraní
-- **Hostovaný Buddy** — když si Operátor Buddyho onboarduje, běží na dedikované per-owner VPS (historický VPS baseline: decision 0080; aktuální osobní Mašina: decisions 0153/0154; [synchronizační přehled](manual/buddy-product-decision-2026-09-12.md)), ne lokálně; lokální mount `personalspace/<owner>_GEN3/buddy/` drží jen Git konfiguraci profilu. Na hostu platí vygenerované instrukce aktivního Buddy resident rootu spolu s privátním profilem jeho Ownera, ne pravidla source checkoutu — hranici a postup zjištění drží `manual/hosted-buddy-vps.md`
+- **Buddy** — běží v Osobním Prostředí svého uživatele (decision 0210); v `personalspace/<owner>_GEN3/` drží mount `buddy/` jeho secret-free profil a `gbrain/` jeho paměť. Dosavadní hostované instalace na dedikované VPS se do své migrace řídí vygenerovanými instrukcemi aktivního Resident rootu na hostu a privátním profilem Ownera, ne pravidly source checkoutu. Hranici a postup zjištění drží `manual/buddy.md`
 - `personalspace/<owner>_GEN3/secrets/<provider>/<scope>/<purpose>` — lokální gitignored
-  custody cesta pro root/Buddy/operator secrets; organization/AI-colleague
-  secrets patří do organization-local `private/secrets/...`
+  custody cesta pro secrets rootu, Buddyho a uživatele; secrets Organizace
+  a jejích Prostředí Henry patří do organization-local `private/secrets/...`
 - `templates/` — šablony
-- `drafts/` — lokální netrackované návrhy bez dlouhodobé autority; sdílený draft patří do příslušné Organizace, plan-owned worktree nebo PR
+- `drafts/` — starší lokální netrackované návrhy bez dlouhodobé autority; nové pracovní soubory patří do `~/Documents/<úkol>/` (AGENTS.md) a sdílený návrh do příslušné Organizace, plan-owned worktree nebo PR
 - **V jakém světě jsi (koexistence Human↔Machine):** začni sekcí
-  `AGENTS.md → Model spolupráce → Koexistence Human and Machine`. Vysvětluje
-  hierarchii, hranice a procesy, ve kterých tenhle root a všechny Organizace
-  fungují — pro lidi i agenty.
+  `AGENTS.md → Hranice`. Vysvětluje
+  hierarchii, hranice a procesy, ve kterých tento root a všechny Organizace
+  fungují — pro uživatele i agenty.

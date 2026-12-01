@@ -40,18 +40,57 @@ const LAUNCHPAD_CALLBACK_PATTERN =
 // callback always takes one of them.
 const MICROSOFT365_MAX_CALLBACKS = 255;
 
+// A Workspace tab of GEN4's Apps (LazurioPlatform decision F32, addendum of
+// 2026-10-16): a name of 1 to 40 characters without control characters or
+// space at either end, and the modules in it by id. The same patterns and
+// bounds as LazurioPlatform's `organizationSettings`.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what it refuses.
+const WORKSPACE_TAB_NAME_PATTERN = /^(?=[^\u0000-\u001f\u007f]{1,40}$)[^\s\u0000-\u001f\u007f](?:.*[^\s\u0000-\u001f\u007f])?$/;
+const WORKSPACE_MODULE_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const WORKSPACE_TABS_MAX = 12;
+const WORKSPACE_TAB_MODULES_MAX = 500;
+
+// The Organization's tools (LazurioPlatform decision F73): each a tool the
+// Platform's catalog has a recipe for and a minimum `major.minor.patch`,
+// each tool once. GEN4's `lazurio update` installs them in the
+// Organization's Environments; GEN3 installs nothing and only validates and
+// reports them, so an Organization that declares them keeps every other
+// setting here too. The same ids, pattern and bound as LazurioPlatform's
+// `organizationSettings`.
+export const ORGANIZATION_TOOL_IDS = Object.freeze(["cargo", "pnpm"]);
+const TOOL_MINIMUM_PATTERN = /^(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})$/;
+const ORGANIZATION_TOOLS_MAX = 32;
+
 const CANONICAL_SOURCE = "lazurio.organization.json";
 
-// The whole contract as one closed tree. Adding an Organization setting adds
-// one leaf here and the same leaf in `$defs.organizationSettings` of
-// `lazurio.organization.v1.schema.json` (organization-settings-lib.test.mjs
-// pins both), plus the consumers that apply and report it (decision 0194
-// point 6).
+// The whole contract as one closed tree. The contract and its schema belong
+// to LazurioPlatform (decision 0225): a new setting is added there first, in
+// its reader and in `$defs.organizationSettings` of the schema, which this
+// root pins as `lazurio.organization.v1.schema.json`. Core follows with the
+// same leaf (organization-settings-lib.test.mjs holds both together), plus
+// the consumers that apply and report it.
 //
 // `microsoft365` carries only identifiers that are not secrets (decision
 // 0162, addendum 2026-10-14): the Organization's single-tenant Entra app is a
 // public client, so no field may name a secret, and the closed tree refuses
 // any other key.
+//
+// `chatgpt_apps` ("Aplikace z ChatGPT", decision 0162, addendum 2026-10-27):
+// whether agents in the Organization's work and Team Environments may use the
+// apps of the person's ChatGPT account for apps that Integrace do not have.
+// Unlike `composio`, an ungoverned value means off on every Environment, so an
+// Organization writes it only to allow them.
+//
+// `access_requests` ("Žádosti o přístup", decision 0204, addendum 2026-10-17
+// afternoon, point b; plan DEV-6668 M8) is the Dashboard's own setting: Core
+// validates it so an Organization that writes it keeps its other settings,
+// but no Environment receives, applies or reports it, so it has no key in
+// `ORGANIZATION_SETTINGS_KEYS`.
+//
+// `workspace.tabs` is the Organization's own tabs in GEN4's Apps, in order,
+// each a name and the modules in it. The GEN3 Launchpad shows no tabs; Core
+// validates and reports them so that an Organization that sets them keeps
+// every other setting here too.
 const SETTINGS_CONTRACT = objectNode({
   integrations: objectNode({
     composio: objectNode({ allowed: booleanLeaf() }, ["allowed"]),
@@ -61,14 +100,47 @@ const SETTINGS_CONTRACT = objectNode({
         client_id: stringLeaf(GUID_PATTERN),
         apps: arrayLeaf(enumItem(MICROSOFT365_APPS), { minItems: 1 }),
         callbacks: arrayLeaf(stringLeaf(LAUNCHPAD_CALLBACK_PATTERN), { maxItems: MICROSOFT365_MAX_CALLBACKS }),
+        // Optional switch for agents sending mail the person approved
+        // (LazurioPlatform, F42 addendum); absent and false are off.
+        send_mail: booleanLeaf(),
       },
       ["tenant_id", "client_id", "apps", "callbacks"],
     ),
+    chatgpt_apps: objectNode({ allowed: booleanLeaf() }, ["allowed"]),
   }),
+  access_requests: dashboardOnly(objectNode({ enabled: booleanLeaf() }, ["enabled"])),
+  workspace: objectNode(
+    {
+      tabs: arrayLeaf(
+        objectNode(
+          {
+            name: stringLeaf(WORKSPACE_TAB_NAME_PATTERN),
+            modules: arrayLeaf(stringLeaf(WORKSPACE_MODULE_PATTERN), { maxItems: WORKSPACE_TAB_MODULES_MAX }),
+          },
+          ["name", "modules"],
+        ),
+        { minItems: 1, maxItems: WORKSPACE_TABS_MAX },
+      ),
+    },
+    ["tabs"],
+  ),
+  tools: arrayLeaf(
+    objectNode({ tool: enumItem(ORGANIZATION_TOOL_IDS), minimum: stringLeaf(TOOL_MINIMUM_PATTERN) }, ["tool", "minimum"]),
+    { minItems: 1, maxItems: ORGANIZATION_TOOLS_MAX },
+  ),
 });
 
-/** Dot-separated keys of every known setting, as reported per item to the Dashboard. */
-export const ORGANIZATION_SETTINGS_KEYS = Object.freeze(leafKeys(SETTINGS_CONTRACT, []));
+const SETTINGS_LEAVES = leaves(SETTINGS_CONTRACT, [], true);
+
+/** Dot-separated keys of every setting Environments apply, as reported per item to the Dashboard. */
+export const ORGANIZATION_SETTINGS_KEYS = Object.freeze(
+  SETTINGS_LEAVES.filter((leaf) => leaf.reported).map((leaf) => leaf.key),
+);
+
+/** Dot-separated keys of the Dashboard's own settings: validated here, never delivered to or reported by an Environment. */
+export const ORGANIZATION_SETTINGS_DASHBOARD_KEYS = Object.freeze(
+  SETTINGS_LEAVES.filter((leaf) => !leaf.reported).map((leaf) => leaf.key),
+);
 
 /**
  * The settings a new Organization starts with. Decision 0162 (addendum
@@ -103,6 +175,10 @@ export function resolveOrganizationSettings({ authority, canonicalManifest }) {
   }
   const issues = [];
   validateNode(canonicalManifest.settings, SETTINGS_CONTRACT, "/settings", issues);
+  if (issues.length === 0) {
+    workspaceIssues(canonicalManifest.settings, issues);
+    toolsIssues(canonicalManifest.settings, issues);
+  }
   if (issues.length > 0) {
     return settingsResult({
       status: "invalid",
@@ -184,12 +260,47 @@ function validateNode(value, node, path, issues) {
   }
 }
 
+// What the closed tree cannot say about the tabs: two tabs never share a
+// name (in NFC, letter case ignored), and a module is in one tab at most.
+function workspaceIssues(settings, issues) {
+  const tabs = settings.workspace?.tabs;
+  if (tabs === undefined) return;
+  const names = new Set();
+  const modules = new Set();
+  tabs.forEach((tab, index) => {
+    const at = `/settings/workspace/tabs/${index}`;
+    const name = tab.name.normalize("NFC").toLocaleLowerCase();
+    if (names.has(name)) issues.push({ code: "settings_value_invalid", path: `${at}/name` });
+    names.add(name);
+    tab.modules.forEach((module, position) => {
+      if (modules.has(module)) issues.push({ code: "settings_value_invalid", path: `${at}/modules/${position}` });
+      modules.add(module);
+    });
+  });
+}
+
+// What the closed tree cannot say about the tools: a tool is declared once.
+function toolsIssues(settings, issues) {
+  const tools = settings.tools;
+  if (tools === undefined) return;
+  const seen = new Set();
+  tools.forEach((entry, index) => {
+    if (seen.has(entry.tool)) issues.push({ code: "settings_value_invalid", path: `/settings/tools/${index}/tool` });
+    seen.add(entry.tool);
+  });
+}
+
 function objectNode(fields, required = []) {
   return Object.freeze({
     kind: "object",
     fields: new Map(Object.entries(fields)),
     required: Object.freeze([...required]),
   });
+}
+
+// A setting of the Dashboard alone: validated like any other, never reported.
+function dashboardOnly(node) {
+  return Object.freeze({ ...node, reported: false });
 }
 
 function booleanLeaf() {
@@ -205,14 +316,16 @@ function enumItem(values) {
 }
 
 // An array is one setting: its items are validated, never reported as keys.
-// Items are strings and must be unique.
+// String items must be unique; an item may also be an object node (a tab).
 function arrayLeaf(items, { minItems = 0, maxItems = Infinity } = {}) {
   return Object.freeze({ kind: "array", items, minItems, maxItems });
 }
 
-function leafKeys(node, prefix) {
-  if (node.kind !== "object") return [prefix.join(".")];
-  return [...node.fields].flatMap(([key, child]) => leafKeys(child, [...prefix, key]));
+// Leaves in declaration order; a leaf under a Dashboard-only node is not reported.
+function leaves(node, prefix, reported) {
+  const here = reported && node.reported !== false;
+  if (node.kind !== "object") return [{ key: prefix.join("."), reported: here }];
+  return [...node.fields].flatMap(([key, child]) => leaves(child, [...prefix, key], here));
 }
 
 // RFC 6901 JSON Pointer segment.

@@ -1,8 +1,16 @@
 # Proposal: Lazurio manifest family
 
+> **GEN4 je autorita (0225).** Kontrakt manifestu Organizace vlastní od
+> 2026-11-01 LazurioPlatform: [`docs/organization-contract.md`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/organization-contract.md)
+> a čtečky Platformy. Schéma `lazurio/lazurio.organization.v1.schema.json` je
+> schéma LazurioPlatform připnuté commitem a SHA-256
+> (`lazurio/lazurio.organization.v1.schema.provenance.json`,
+> Lazurio/LazurioPlatform#811); root ho sám nemění. Tento soubor zůstává
+> záznamem GEN3.
+
 Status: **Organization contract accepted by decision amendments 0026, 0031 and
 0042; Personalspace naming remains a separate proposal and rollout**
-Decision owner: Lazurio maintainers
+Decision owner: Lazurio developers
 Tracking: `DEV-6488`
 
 ## Proposed target
@@ -48,7 +56,7 @@ become compatible before any repository migrates.
 | --- | --- | --- |
 | `lazurio.organization.json` | One Organization root, Organization identity, Organization-wide policy, optional root Forge binding and subordinate manifest pointers | Module runtime, provider grants or Dashboard account state |
 | `lazurio.module.json` | One workspace Module, its explicit applications and module-owned local leases | Organization authority, production deployment or Forge ACL |
-| `lazurio.personalspace.json` | One Personalspace owned by a single person, its privacy boundary, subordinate manifests and optional Resident bindings | Organization membership or another person's context |
+| `lazurio.personalspace.json` | One Personalspace owned by a single user, its privacy boundary, subordinate manifests and optional Resident bindings | Organization membership or another user's context |
 
 `launchpad.gen3.json` remains Machine-root configuration. `modules.manifest.json`
 remains the sole Organization repository-slot inventory and Git materialization
@@ -158,10 +166,19 @@ decision 0162 (addendum 2026-10-09):
 - `settings`, `settings.integrations` and `settings.integrations.composio`
   are closed objects; `allowed` is a required boolean whenever `composio` is
   present. Every level is optional. The schema is `$defs.organizationSettings`
-  in `lazurio/lazurio.organization.v1.schema.json`; Core validates the same
-  closed tree in `lazurio/core/organization-settings-lib.mjs` and a test pins
-  the two together. A new setting adds a field there, the consumer that applies
-  it and its status report; no new channel (decision 0194 point 6).
+  in `lazurio/lazurio.organization.v1.schema.json`, pinned from
+  LazurioPlatform; Core validates the same closed tree in
+  `lazurio/core/organization-settings-lib.mjs` and a test pins the two
+  together. A new setting is added in LazurioPlatform first (its reader and
+  schema, decision 0225); the Root follows with a new pin, the same field in
+  Core, the consumer that applies it and its status report; no new channel.
+  `workspace.tabs` (GEN4's Apps tabs) is validated and reported here so that
+  an Organization that sets it keeps its other settings; the GEN3 Launchpad
+  shows no tabs.
+  `tools` (the Organization's tools, LazurioPlatform decision F73: a catalog
+  tool and a minimum version each) is validated and reported the same way:
+  GEN4's `lazurio update` installs them in the Organization's Environments,
+  while GEN3 installs nothing on a person's computer.
 - **Absent value:** the Organization does not govern it and every Environment
   decides for itself, exactly as before the section existed. Existing
   Organizations therefore change nothing.
@@ -171,10 +188,11 @@ decision 0162 (addendum 2026-10-09):
 - **New Organizations** start with `"allowed": false`; the Core scaffold
   (`lazurio/core/organization-scaffold-lib.mjs`) writes it. The migrator never
   adds the section to an existing Organization.
-- **Who changes it:** an Admin, as an exact change approved in the Dashboard
-  and written with the Admin's own rights, or an agent's pull request that the
-  Admin approves; the approval is Publication (decision 0194 point 2). Secrets
-  never live here; a setting names a vault entry instead.
+- **Who changes it:** an Organization Admin, as an exact change approved in
+  the Dashboard and written with the Organization Admin's own rights, or an
+  agent's pull request that the Organization Admin approves; the approval is
+  Publication (decision 0194 point 2). Secrets never live here; a setting
+  names a vault entry instead.
 - **Delivery:** Environments ask the Dashboard what applies to them; a local
   install with a cloned root reads the same document from Git through
   `readOrganizationRoot(...).settings` (or `readOrganizationSettings`).
@@ -190,7 +208,7 @@ it, as `settings` (`lazurio.organization.settings.v1`):
 | Root | `settings.status` | Consumer behavior |
 | --- | --- | --- |
 | canonical manifest is the read authority, no section | `absent` | nothing governed; `values` is `{}` |
-| canonical manifest is the read authority, valid section | `valid` | apply `values` (exactly the declared keys); `effective[]` lists every known key and whether the Organization governs it |
+| canonical manifest is the read authority, valid section | `valid` | apply `values` (exactly the declared keys); `effective[]` lists every key Environments apply and whether the Organization governs it |
 | canonical manifest is the read authority, invalid section | `invalid` | apply nothing from this version and keep the last applied one; `issues[]` names every problem with a JSON Pointer |
 | `legacy` | `absent` | a legacy root cannot declare settings and governs nothing |
 | `conflict` or `missing` | `unavailable` | no safe authority; keep the last applied version |
@@ -234,7 +252,7 @@ not secrets; the runbook is
 - `tenant_id` and `client_id` are lowercase GUIDs, as the Azure CLI prints them.
 - `apps` is a non-empty set of the parts the company app offers: `outlook`
   (mail and calendar), `one_drive`, `share_point`. Teams joins in phase 2. A
-  person connects an account once and gets every enabled part as one
+  user connects an account once and gets every enabled part as one
   Integration; `apps` selects the parts and so the delegated scopes, which
   live in LazurioPlatform, not in the setting.
 - `callbacks` is the projection of the Launchpad callbacks registered as
@@ -256,6 +274,15 @@ not secrets; the runbook is
   Organization adds `microsoft365` until Lazurio Core, the Dashboard and the
   LazurioPlatform release that apply it are out, in the order of
   [Readers first](#readers-first).
+
+### Access requests (`settings.access_requests`)
+
+`"access_requests": { "enabled": true }` switches on access requests for the
+Organization (decision 0204, addendum 2026-10-17 afternoon, point b): a closed
+object whose `enabled` boolean is required once it is present. It is a setting
+of the Dashboard alone, so Core validates it but lists it in
+`ORGANIZATION_SETTINGS_DASHBOARD_KEYS`, not in `effective[]`, and no
+Environment receives, applies or reports it.
 
 ### Check in CI
 
@@ -334,12 +361,22 @@ runtime/process state, consistent with DEV-6439.
 | Files present | State | Behavior |
 | --- | --- | --- |
 | only legacy | `legacy` | supported; Doctor offers migration |
-| both, normalized semantics and canonical projection hash match | `transition` | supported; Lazurio file is canonical and legacy is a generated projection |
-| semantics match but canonical projection hash drifts | `projection_drift` | canonical Lazurio read remains available; mutations block until projection regeneration |
+| both, normalized semantics match and the projection file is the generator's output | `transition` | supported; Lazurio file is canonical and legacy is a generated projection |
+| semantics match but the projection file differs from the generator's output | `projection_drift` | canonical Lazurio read remains available; mutations block until projection regeneration |
 | normalized semantics differ | `conflict` | fail closed for mutation; never choose silently |
-| only Lazurio | `current` | readable for diagnosis; mutations remain blocked until the finalization gate |
+| only Lazurio (with or without a `compatibility` block) | `current` | supported since LZD-0041 phase B: activation, install and update accept it exactly like `transition`; Core mutation tools that still write the projection keep refusing it |
 | neither | `missing` | not a Lazurio resource; fail only when the mount is expected |
 | any present document is invalid or unreadable | `conflict` | fail closed; `issues[]` identifies the malformed or unreadable document even when no second file exists |
+
+Since LZD-0041 phase B (LazurioPlatform since phase A, #1114) the
+`compatibility` block is optional and the declared digest never decides a
+state: a stale `compatibility.legacy_projection.sha256` is reported as the
+issue `canonical_projection_hash_invalid` next to `transition` or `current`.
+`lazurio organization check` still fails on it while the root declares the
+block, because readers up to Lazurio 0.1.23 and older Core pins still decide
+by it, and `lazurio migrate organization-manifest --write` still rewrites it.
+A clean GEN4 root has only `lazurio.organization.json` and
+`modules.manifest.json`.
 
 One mount always produces at most one resource and at most one child Doctor.
 Two filenames never create two Organizations or two Personalspaces. An invalid
@@ -460,16 +497,17 @@ a manifest-specific activation lifecycle:
 2. Read the exact target documents through Git object inspection and resolve
    them with the same Core resolver as the live filesystem. Bind the normalized
    Organization and root-repository identity to the already verified checkout
-   and remote. During the compatibility window only `legacy` and parity-valid
-   `transition` targets may advance; `projection_drift`, `conflict`, `current`,
+   and remote. Only `legacy`, parity-valid `transition` and (since LZD-0041
+   phase B) `current` targets may advance; `projection_drift`, `conflict`,
    `missing`, malformed, unreadable or mismatched targets block before stash,
    branch switch or pull. A target without an explicit root repository
    binding — a `legacy` root or its parity-valid `transition` migration, which
    cannot invent a binding the legacy root never declared — is bound to a
-   GitHub origin by the canonical root repository name (`<owner>` or
-   `<owner>_GEN3`, case-insensitive); activation applies the same
-   legacy-equivalent rule to an unverified transition pair. Any later format
-   requires the explicit binding.
+   GitHub origin by the canonical root repository name (`<owner>`,
+   `<owner>_GEN3` or `<owner>_GEN4`, case-insensitive); activation applies the
+   same legacy-equivalent rule to an unverified transition pair. A `current`
+   target always requires the explicit binding, so origin and
+   `root_repository.locator` switch from GEN3 to GEN4 together.
 3. Apply the existing local-work gates, verified recovery stash and exact
    pinned fast-forward update. Verify final HEAD and source identity against the
    pinned OID, then rediscover the Organization inventory and invalidate stale
@@ -493,8 +531,8 @@ Decision 0051 remains the Personalspace authority and is explicitly unchanged.
 The resolver slice introduces no Organization writer or migration by itself.
 
 The proposal and later rollout use a new Mission Control plan and DEV code.
-They are independent of DEV-6439 and PR #129: DEV-6439 keeps its current Iotor
-Core/CLI/lifecycle scope and does not deprecate Organization or Personalspace
+They are independent of DEV-6439 and PR #129: DEV-6439 keeps its current
+hosted-Organization Core/CLI/lifecycle scope and does not deprecate Organization or Personalspace
 manifests. The new plan may consume its Core read-model patterns after they land
 without becoming part of its implementation sequence.
 
@@ -525,7 +563,7 @@ a second registry: each follow-up removes a direct document read by consuming
 | Core compatibility adapters | `lazurio/organization-activation-lib.mjs`, `lazurio/organization-install-lib.mjs` | Already call the single resolver; they intentionally retain the legacy-only activation projection until the reader/update gate. |
 | Launchpad discovery and diagnostics | `launchpad/src/discovery-lib.mjs`, `launchpad/src/diagnostics-lib.mjs`, `launchpad/src/git-inventory-lib.mjs`, `launchpad/src/doctor-children-lib.mjs`, `launchpad/src/module-location-repair-lib.mjs`, `launchpad/src/workspace-parity-runner.mjs` | Consume one normalized Organization resource, preserve fail-closed conflict, and compose exactly one Organization child Doctor per mount. |
 | Lazurio CLI, update and Module policy | `lazurio/lib.mjs`, `lazurio/module-port-lib.mjs`, `lazurio/module-setup-lib.mjs` | Stop opening the legacy projection as authority; use the same normalized identity, policy and repository inventory. |
-| Root scripts and worktree inventory | `scripts/worktree-create.mjs`, `scripts/lazurio-module-inventory.mjs`, `scripts/mission-control-trust-smoke.mjs`, `scripts/gen2-gen3-sync-inventory.mjs`, `.agents/skills/worktree-development-discipline/scripts/worktree-inventory.mjs`, `.claude/skills/worktree-development-discipline/scripts/worktree-inventory.mjs` | Resolve the mount once through Core; keep the two tracked skill mirrors byte-identical. |
+| Root scripts and worktree inventory | `scripts/worktree-create.mjs`, `scripts/lazurio-module-inventory.mjs`, `scripts/mission-control-trust-smoke.mjs`, `.agents/skills/worktree-development-discipline/scripts/worktree-inventory.mjs`, `.claude/skills/worktree-development-discipline/scripts/worktree-inventory.mjs` | Resolve the mount once through Core; keep the two tracked skill mirrors byte-identical. |
 | Bootstrap follow-up | `lazurio/core/organization-scaffold-lib.mjs` | Done: the scaffold emits `lazurio.organization.json` plus its deterministic legacy compatibility projection, so a new root starts in `transition`. |
 
 `launchpad/src/doctor-surface-lib.mjs`, `launchpad/src/module-folder-lib.mjs` and

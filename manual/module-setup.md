@@ -9,18 +9,18 @@ nebo migrační algoritmus.
 ## Bezpečný pracovní cyklus
 
 Pracuj v task worktree daného Module repozitáře. Primární `main` checkout
-nepoužívej pro Draft. Package-managed i development-linked CLI mají stejný
-příkaz:
+nepoužívej pro rozpracovanou práci. Package-managed i development-linked CLI
+mají stejný příkaz:
 
 ```sh
 lazurio module setup <module-root> --root <lazurio-root>
 ```
 
 `<module-root>` smí být přesný kanonický slot pro read-only kontrolu nebo
-task worktree téhož lokálního Git repozitáře pro Draft a `--apply`. Lazurio
-worktree přijme jen podle shodného Git common-dir s checkoutem deklarovaným
-v Organization slotu. Shodný název nebo remote URL nestačí a cizí kopie se
-nikdy nevydá za Modul.
+task worktree téhož lokálního Git repozitáře pro rozpracované změny
+a `--apply`. Lazurio worktree přijme jen podle shodného Git common-dir
+s checkoutem deklarovaným v Organization slotu. Shodný název nebo remote URL
+nestačí a cizí kopie se nikdy nevydá za Modul.
 
 První běh je vždy read-only. Výsledek je právě jeden ze čtyř stavů:
 
@@ -125,7 +125,7 @@ lazurio module setup ./workspace/portal \
   --root /cesta/k/Lazurio
 ```
 
-`--adopt-port` je vědomé tvrzení operátora. Report jej ponechá viditelný pro
+`--adopt-port` je vědomé tvrzení uživatele. Report jej ponechá viditelný pro
 review, zkontroluje rozsah a kolizi s Module leases stejné Organizace, ale
 nevymýšlí historickou provenienci čísla. Překryv s jinou Organizací zůstává
 vědomý runtime takeover kontrakt; není důvodem k přečíslování stabilního portu.
@@ -133,7 +133,7 @@ Existující lease CLI nikdy nemění, ani uvnitř poolu, ani mimo něj. Lease m
 pool je nález standardu (`MS-01`) s navrženým volným portem poolu; přesun je
 ruční úprava manifestu v PR Modulu (kapitola níže).
 
-## Co musí připravit Organization Admin
+## Co musí připravit Admin Organizace
 
 `action_required` je očekávaný výsledek, když:
 
@@ -144,15 +144,15 @@ ruční úprava manifestu v PR Modulu (kapitola níže).
 - port už vlastní jiný Modul;
 - manifest nebo runtime mají cizí identitu či nejednoznačný custom stav.
 
-Admin opraví pouze owning Organization deklaraci a Agent příkaz zopakuje.
+Admin Organizace opraví pouze owning Organization deklaraci a Agent příkaz zopakuje.
 Stabilní porty jiných Modulů se kvůli pohodlnější alokaci neposouvají.
 
-## Konformance se standardem (MS-01–MS-13)
+## Konformance se standardem (MS-01–MS-14)
 
 Pravidla drží [Lazurio Module Standard](module-standard.md) (decision 0171);
 tahle kapitola popisuje jen, jak je `lazurio module setup` měří. Každý report
-nese sekci `standard` se stabilním seznamem třinácti kontrol v pořadí
-`MS-01`…`MS-13`:
+nese sekci `standard` se stabilním seznamem čtrnácti kontrol v pořadí
+`MS-01`…`MS-14`:
 
 ```json
 "standard": {
@@ -170,7 +170,20 @@ nese sekci `standard` se stabilním seznamem třinácti kontrol v pořadí
 
 - `status` je `pass`, `fail`, nebo `warn`. `warn` znamená fakt, který kontrola
   nerozhodne (Modul není Git checkout, tsconfig rozšiřuje nenainstalovaný
-  preset, Python App). `current` vyžaduje u všech třinácti `pass`.
+  preset, Python App, vydání verze Bunu nejde ověřit), nebo vědomou volbu,
+  na kterou upozorňuje (`MS-02`: verze Bunu novější než výchozí nebo pod
+  minimem; `MS-14`: workflow spouští Windows nebo macOS zbytečně často).
+  `current` vyžaduje u všech čtrnácti `pass`.
+- `MS-02` měří `packageManager` každé Bun App proti `lazurio/toolchain.json`.
+  Chybějící `packageManager` doplní `--apply` výchozí verzí
+  (`tools.bun.default`); hodnota, která není `bun@x.y.z` (`bun@1.4`, rozsah,
+  `+sha512…`, jiný package manager), je `fail`. Výchozí verze projde bez sítě.
+  Jinou přesnou verzi kontrola najde v mezipaměti runtime Lazuria, nebo se
+  jedním dotazem zeptá registru npm na balíček Bunu pro tento systém (nejvýš
+  5 s): verze, kterou registr nezná, je `fail`; novější než výchozí nebo pod
+  minimem `tools.bun.minimum` je `warn`; registr, který neodpoví, je `warn`
+  „vydání nejde ověřit (offline)“. Čerstvost `bun.lock` zůstává statické
+  porovnání s `package.json`.
 - Bun App klíč `lazurio.preparation.runtime` vynechává (chybí = bun): čtečka
   LazurioPlatform dnes neznámá pole odmítá, dokud vydání Platformy klíč
   nečte (DEV-6634 W0-5). Explicitní `runtime: bun` je proto `fail` `MS-04`.
@@ -206,8 +219,10 @@ nese sekci `standard` se stabilním seznamem třinácti kontrol v pořadí
   `--apply`.
 - Kontroly jsou read-only a levné: čtou soubory, JSON a zdrojáky App (bez
   `node_modules`, `dist` a testů), jednou volají `git ls-files` kvůli
-  commitnutému lockfilu. Nikdy nespouštějí skripty Modulu ani síť; `bun run
-  check` a `bun test` spouští CI Modulu.
+  commitnutému lockfilu. Nikdy nespouštějí skripty Modulu; síť použijí jen
+  u `MS-02` pro verzi Bunu, která není výchozí a není v mezipaměti runtime
+  (jeden dotaz do registru npm). `bun run check` a `bun test` spouští CI
+  Modulu.
 - `MS-09` posuzuje importy i relativní cesty zapsané ve zdrojích
   (`import.meta.glob`, `resolve(import.meta.dirname, "…")`,
   `new URL("…", import.meta.url)`) vůči adresáři souboru; cesty jen
@@ -235,7 +250,7 @@ dělá Agent). Nic existujícího nepřepisuje ani nepřesouvá:
 
 | Kontrola | Oprava | Kdy se neprovede |
 | --- | --- | --- |
-| `MS-02` | doplní chybějící `packageManager` na přesný Bun z `lazurio/package.json` | jiná existující hodnota (jen nález) |
+| `MS-02` | doplní chybějící `packageManager` na výchozí Bun z `lazurio/toolchain.json` (`tools.bun.default`) | jiná existující hodnota (jen nález) |
 | `MS-04` | doplní skeleton `lazurio.preparation` (`schema_version`, `owner_package` = App, `check_script` jen když existuje skript `check:prepared`; klíč `runtime` nezapisuje, chybí = bun) | existující deklarace se nikdy nepřepisuje: explicitně zapsané `runtime: bun` je jen nález; App bez `lazurio.runtime`, Python App, App v kořeni Modulu místo `app/v<N>/`; `prepare_script`/`check_script` s npm lifecycle jménem (`prepare`, `preprepare`, `postprepare`, `install`, `preinstall`, `postinstall`, `prepublish`, `prepublishOnly`, `prepack`, `postpack`, `dependencies`) je jen nález, protože je `bun install` spouští sám; stejně jméno mimo gramatiku čtečky Platformy `^[A-Za-z][A-Za-z0-9:_-]*$` (pravidla čte ze schématu); přejmenuj je na `prepare:app` / `check:prepared` |
 
 Chybějící `check`/`test` skripty, lockfile, tsconfig, importy, `.env` ani
@@ -270,6 +285,7 @@ Automatizace rozhoduje podle `status`, `reason` a `issues[].code` v `--json`,
 nikoli podle lokalizované věty. Na macOS, Linuxu i Windows se používá stejný
 argumentový kontrakt; PowerShell nevyžaduje separátní migrátor.
 
-Paralelní Drafty nejsou port registry. Lock serializuje okamžik alokace na
-jedné Mašině, ale nepředstírá, že vidí nepublikované worktrees jiných Agentů.
-Kolizi proto musí před merge znovu zachytit Organization Doctor a review.
+Paralelní rozpracované pull requesty nejsou port registry. Lock serializuje
+okamžik alokace na jedné Mašině, ale nepředstírá, že vidí nepublikované
+worktrees jiných Agentů. Kolizi proto musí před merge znovu zachytit
+Organization Doctor a review.

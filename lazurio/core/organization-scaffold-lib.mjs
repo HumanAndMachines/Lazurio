@@ -13,6 +13,10 @@ import {
   ORGANIZATION_GITHUB_LOGIN_PATTERN,
   ORGANIZATION_POSITIVE_GITHUB_ID_PATTERN,
 } from "./organization-forge-binding-lib.mjs";
+import {
+  ORGANIZATION_ROOT_SCAFFOLD_GENERATION,
+  organizationRootRepositoryName,
+} from "./organization-root-repository-lib.mjs";
 import { newOrganizationSettings } from "./organization-settings-lib.mjs";
 
 export {
@@ -102,17 +106,17 @@ it with \`lazurio migrate organization-manifest <root> --write\`.
 
 GitHub memberships, Teams, repository grants and branch rules are the only
 access authority. Manifest roles and labels never create a second ACL. Keep
-secrets, another Organization's context and every Principal's Personalspace out
+secrets, another Organization's context and every user's Personalspace out
 of this repository.
 
 Use a task branch and pull request for tracked changes. A draft may be prepared,
 committed and pushed for review; merge, release and other publication require
-the current Principal's explicit instruction and live GitHub permission.
+the current user's explicit instruction and live GitHub permission.
 
 Open technical problems and uncertainties belong in GitHub Issues of the exact
 owning repository. Plans, priorities and responsibility belong in Mission
 Control. Creating an issue or comment is publication: it requires the current
-Principal's explicit mandate, duplicate search and sanitization. Never publish
+user's explicit mandate, duplicate search and sanitization. Never publish
 secrets, Personalspace or another Organization's data. If no safe repository or
 mandate exists, return a sanitized draft instead of creating a shadow ledger.
 
@@ -255,7 +259,10 @@ function normalizeInput({ organization, repository }) {
   const repositoryId = positiveId(repository.id, "GitHub repository");
   const repositoryName = requiredText(repository.name, "GitHub repository name");
   const repositoryFullName = requiredText(repository.fullName, "GitHub repository full name");
-  const expectedName = `${organizationLogin}_GEN3`;
+  // The scaffold names new roots by ORGANIZATION_ROOT_SCAFFOLD_GENERATION
+  // (GEN3); it switches to GEN4 only after the founding gate of plan LZD-0041
+  // (decision N4). Readers of this Core already accept both names.
+  const expectedName = organizationRootRepositoryName(organizationLogin, ORGANIZATION_ROOT_SCAFFOLD_GENERATION);
   const expectedFullName = `${organizationLogin}/${expectedName}`;
   if (repositoryName.toLowerCase() !== expectedName.toLowerCase()) {
     throw new TypeError(`Organization scaffold repository must use the current '${expectedName}' naming contract.`);

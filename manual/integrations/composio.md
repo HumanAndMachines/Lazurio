@@ -2,20 +2,22 @@
 
 Stav k 2026-10-09: Composio je jedna ze tří cest Integrací (rozhodnutí 0162,
 dodatek z 2026-10-09). Připojí jedním klikem mnoho aplikací, ale jde přes
-server Composia a s vlastním účtem člověka. Zapíná se a přihlašuje
+server Composia a s vlastním účtem uživatele; v Týmovém Prostředí s týmovým
+účtem Composia, nikdy osobním (dodatek 0162 z 2026-10-19). Zapíná se a přihlašuje
 v Nastavení Launchpadu → Nástroje (sekce vydaná v LazurioPlatform 0.1.8).
 Přímou cestu z Environmentu drží Executor 1 ([executor.md](executor.md)).
 Tento runbook popisuje model Composia.
 
 ## Model
 
-- O napojení rozhoduje operátor Environmentu. Je volitelné a nic se centrálně
+- O napojení rozhoduje uživatel Environmentu. Je volitelné a nic se centrálně
   nevynucuje.
-- Operátor Composio povolí v Nastavení Launchpadu a přihlásí svůj účet přes
-  prohlížeč, stejně jako `gh`. API klíč se nikdy nekopíruje.
+- Uživatel Composio povolí v Nastavení Launchpadu a přihlásí svůj účet přes
+  prohlížeč, stejně jako `gh`; v Týmovém Prostředí přihlásí týmový účet
+  Composia, nikdy osobní. API klíč se nikdy nekopíruje.
 - Agenti používají příkazovou řádku `composio`. Její aktivace se propíše do
   instrukcí Lazurio Folderu té mašiny.
-- Aplikaci operátor připojí odkazem, který mu vrátí Launchpad nebo agent, a
+- Aplikaci uživatel připojí odkazem, který mu vrátí Launchpad nebo agent, a
   přihlásí se přímo do ní.
 
 ## Účet a organizace (dodatek 0162 z 2026-10-13)
@@ -23,27 +25,43 @@ Tento runbook popisuje model Composia.
 Připojené aplikace patří u Composia účtu a jeho organizaci, ne mašině. Dvě
 mašiny přihlášené stejným účtem a organizací vidí stejná připojení.
 
-- Každý člověk má jeden svůj účet Composia, přihlášený přes GitHub.
+- Každý uživatel má výchozí jeden svůj účet Composia, přihlášený přes GitHub.
+  Další účet si založí, jen když jiné Prostředí potřebuje jiné přihlašovací
+  údaje (viz níže). Týmové Prostředí má vlastní týmový účet Composia, nikdy
+  osobní účet některého uživatele.
 - V něm má pro každou Organizaci Lazuria jednu vlastní organizaci se stejným
   jménem, ve které nikdo jiný není, a výchozí organizaci, kterou Composio
   založilo při registraci.
-- Environment Organizace pracuje v organizaci se jménem své Organizace. Jméno
-  se porovnává bez ohledu na velikost písmen, mezery a diakritiku („Human and
-  Machine“ odpovídá `humanandmachine`). Launchpad ji nastaví sám
-  (`composio orgs switch`), aby v ní pracovali i agenti.
-- Chybí-li taková organizace, Launchpad to řekne v Apps → Integrace a odkáže
-  do dashboardu Composia, kde ji založíte; Composio organizaci jinak založit
-  neumí. Dokud chybí, Composio dál pracuje v organizaci, kterou máte
-  vybranou, takže nic, co už máte připojené, nepřestane fungovat. Jakmile ji
-  založíte, Launchpad do ní přepne sám a aplikace v ní připojíte znovu;
-  přejmenováním stávající organizace na jméno Organizace zůstanou připojení
-  zachovaná.
+- Environment Organizace pracuje v organizaci se jménem své Organizace.
+  Composio ve jménu dovolí jen písmena, číslice a podtržítka, takže jméno se
+  porovnává bez ohledu na velikost písmen, diakritiku a všechny znaky kromě
+  písmen a číslic („Human and Machine“ odpovídá `humanandmachine` i
+  `Human_and_Machine`). Launchpad ji nastaví sám (`composio orgs switch`), aby
+  v ní pracovali i agenti.
+- Chybí-li taková organizace, Launchpad ukáže jeden krok: jméno ke
+  zkopírování v tvaru, který Composio přijme (např.
+  „LazurioExampleOrganization“), a animaci cesty v dashboardu Composia. V něm
+  máte vlevo nahoře vybrané „FOR YOU“, vlevo dole otevřete kartu organizace,
+  zvolíte „Create Org“ a ve formuláři „Create Organization“ jméno vložíte. Že organizace vznikla, Launchpad pozná sám a přepne do ní (dodatek
+  0162 z 2026-10-17). Composio organizaci jinak založit neumí; Lazurio ho
+  požádalo o rozhraní (ComposioHQ/composio#4949).
+- Dokud organizace chybí, Composio dál pracuje v organizaci, kterou máte
+  vybranou, takže nic, co už máte připojené, nepřestane fungovat. V nové
+  organizaci aplikace připojíte znovu; přejmenováním stávající organizace na
+  jméno Organizace zůstanou připojení zachovaná.
 - Nejde-li přečíst jméno Organizace Environmentu (rozbitý Folder), přes
   Composio se v něm nic nepřipojí ani neodpojí, dokud se to neopraví.
 - Osobní Environment používá výchozí organizaci účtu; vybíráte ji při
   přihlášení v Nastavení → Nástroje.
-- Sdílené organizace Composia se zvanými lidmi, API klíči a sdílením se
-  nedělají.
+- Do své organizace Composia nikoho nezvete. Sdílené organizace se zvanými
+  uživateli, API klíči a sdílením se nedělají: dělaly by nepořádek a ostatní by
+  viděli vaše volání. Lazurio nedrží žádný klíč organizace Composia.
+- Co v organizaci připojíte, používají agenti (Chat, Apps i Automate) ve
+  vašem Prostředí té Organizace.
+- Potřebuje-li jiné Prostředí téže Organizace jiné přihlašovací údaje (jiný
+  Gmail, jiné účty), přihlaste se v něm do Composia samostatným účtem. Tři
+  Prostředí s různými přihlašovacími údaji tedy znamenají tři účty Composia,
+  každý se svou organizací jména Organizace (dodatek 0162 z 2026-10-17).
 
 ## V modelu Integrací (dodatek 0162 z 2026-10-09)
 
@@ -54,7 +72,7 @@ mašiny přihlášené stejným účtem a organizací vidí stejná připojení.
 - Zda se Composio smí používat, rozhoduje na pracovních Environmentech
   Organizace v nastavení Organizace (rozhodnutí 0194): nová Organizace ho
   má vypnuté, Organizace, které ho už používají, zapnuté. Na osobním
-  Environmentu rozhoduje člověk sám a Composio je tam snadná výchozí cesta.
+  Environmentu rozhoduje uživatel sám a Composio je tam snadná výchozí cesta.
 - Organizace, které Composio používají, nic nemigrují a nikdo se
   nepřipojuje znovu.
 - Composio nemá žádné režimy. Firemní Composio organizace s projektem na
@@ -77,40 +95,44 @@ mašiny přihlášené stejným účtem a organizací vidí stejná připojení.
   pojmenuje.
 - Katalog Integrací nemá všechny aplikace Composia. Od téhož vydání otevře
   Apps → Integrace → „Aplikace v Composiu“ sekci Apps v organizaci Composia
-  tohoto Environmentu, kde člověk chybějící aplikaci připojí. Připojený účet
+  tohoto Environmentu, kde uživatel chybějící aplikaci připojí. Připojený účet
   pak Integrace ukážou i mimo katalog (třeba Wispr Flow) a agenti ho najdou
   v `lazurio integrations list`.
 - Composio účet může mít víc organizací a CLI vidí jen tu, do které je
   přihlášené. Launchpad proto u composia ukazuje organizaci Composia
   a připojuje aplikace do ní; připojení z webu Composia v jiné organizaci
   agent nevidí. Na Environmentu Organizace je to organizace jejího jména;
-  dokud ji člověk nemá, ta, kterou má vybranou, a `lazurio integrations list`
+  dokud ji uživatel nemá, ta, kterou má vybranou, a `lazurio integrations list`
   to agentům řekne (viz Účet a organizace výše). Agent proto stav organizace
   čte tam, než přes Composio začne pracovat.
 - Všechno, kam je Environment přihlášený, mají vždy všichni jeho agenti
   i boti. Uvnitř Environmentu se přístupy nedělí; jiné přístupy znamenají
   další Environment.
+- V Týmovém Prostředí se do Composia přihlašuje týmový účet Composia, nikdy
+  osobní účet některého uživatele: co se v něm připojí, používá každý z Teamu.
+  Je to samostatný účet a jeho organizace nese jméno Organizace stejně jako
+  v osobním účtu (dodatek 0162 z 2026-10-19).
 
 ## Co agent smí
 
 - S napojenou aplikací dělat vše, co nabízí, tedy číst, zapisovat i mazat,
-  pokud operátor rozsah neomezil.
-- Navenek viditelný zápis provést jen na pokyn Operátora.
-- Připojení účtu zprostředkovat operátorovi odkazem; přihlašovací údaje nikdy
+  pokud uživatel rozsah neomezil.
+- Navenek viditelný zápis provést jen na pokyn uživatele.
+- Připojení účtu zprostředkovat uživateli odkazem; přihlašovací údaje nikdy
   nedrží a nikam je nezapisuje.
 - Na mašině s více Organizacemi volit nástroj Organizace, pro kterou pracuje,
   a data mezi Organizacemi nepřenášet.
 - Integraci nepřipojovat sám a Composio nezřizovat, kde zapnuté není:
-  poslat člověku odkaz na kartu v Apps → Integrace, a chybí-li aplikace
+  poslat uživateli odkaz na kartu v Apps → Integrace, a chybí-li aplikace
   v katalogu, na „Aplikace v Composiu“ tamtéž (od vydání s #403). Dokud stránka Integrace
   na Environmentu není, zprostředkovat připojení jen na výslovný pokyn
-  člověka odkazem z `composio link`; přihlášení dokončí člověk sám.
-- Účet Composia odpojit jen na výslovný pokyn člověka, a jen ten, který
-  člověk jmenoval: v Apps → Integrace (⋯ → Odpojit), nebo s připnutým
+  uživatele odkazem z `composio link`; přihlášení dokončí uživatel sám.
+- Účet Composia odpojit jen na výslovný pokyn uživatele, a jen ten, který
+  uživatel jmenoval: v Apps → Integrace (⋯ → Odpojit), nebo s připnutým
   sestavením příkazem `composio connections remove <id> --yes` s id
   z `composio connections list`.
 
-## Alternativy pro operátora
+## Alternativy pro uživatele
 
 - Přímé Integrace a vlastní MCP servery v Executoru
   ([executor.md](executor.md)).
