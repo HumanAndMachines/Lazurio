@@ -8,10 +8,12 @@
 > Buddy GEN4 z 2026-11-16 a 0210); root záznam GEN3 je
 > [decision registr](decision-register.md).
 
-> **Buddy GEN3 skončil.** Buddy GEN3, Hermes Agent z forku
-> `Lazurio/hermes-agent`, skončil 2026-12-08 na všech Prostředích a fork je
-> archivovaný. Dnešní Buddy je Buddy GEN4 v Lazurio Platform: vlákno
-> sdíleného T3 Code v Osobním Prostředí svého uživatele. Tento root pro
+> **Buddy GEN3 odstraněn.** Buddy GEN3, Hermes Agent z forku
+> `Lazurio/hermes-agent`, byl 2026-12-08 odstraněn z Osobních Prostředí, kde
+> běžel (krok odstranění běží jen tam, kde je deklarovaný Buddy GEN4), a fork
+> je archivovaný. Buddy, kterého Lazurio dodává, je Buddy GEN4 v Lazurio
+> Platform: vlákno sdíleného T3 Code v Osobním Prostředí svého uživatele.
+> Stav nasazení vede rejstřík rozhodnutí (0180, 0210). Tento root pro
 > Buddyho nic neinstaluje ani nepinuje.
 
 ## Buddy v Osobním Prostředí

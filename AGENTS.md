@@ -188,10 +188,12 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
   a Osobní Prostředí nemá repozitáře Organizací; pracovní klony a běhy patří
   na přidělená Prostředí Organizace.
 - Buddy je jen pro člověka. Buddy GEN3 (Hermes Agent z forku
-  `Lazurio/hermes-agent`) skončil 2026-12-08 na všech Prostředích; dnešní
-  Buddy je Buddy GEN4 v Lazurio Platform, vlákno sdíleného T3 Code
-  s pamětí v gbrainu, které běží přímo v Osobním Prostředí (0210, dodatek
-  0180 z 2026-11-16, `manual/buddy.md`). Je koordinátor vláken Chatu svého
+  `Lazurio/hermes-agent`) byl 2026-12-08 odstraněn z Osobních Prostředí,
+  kde běžel; krok odstranění běží jen tam, kde je deklarovaný Buddy GEN4.
+  Buddy, kterého Lazurio dodává, je Buddy GEN4 v Lazurio Platform, vlákno
+  sdíleného T3 Code s pamětí v gbrainu, které běží přímo v Osobním
+  Prostředí (0210, dodatek 0180 z 2026-11-16, `manual/buddy.md`). Stav
+  nasazení vede rejstřík rozhodnutí v `Lazurio/LazurioPlatform`. Je koordinátor vláken Chatu svého
   uživatele. Agenti ve vláknech s ním nekomunikují.
   Jeho instalace, paměť a konverzace patří Osobnímu Prostředí a Personalspace
   jeho Ownera; z jiného Prostředí do nich bez pokynu Ownera nesaháš.

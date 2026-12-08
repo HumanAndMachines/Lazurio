@@ -154,7 +154,7 @@ test("legacy custody výjimka zůstává čitelná stejně jako v Personalspace 
 
 // Blok `buddy` podle decision 0210 a dosavadní hostovaný blok, který podle
 // 0210 bodu 1 zůstává do své migrace (LEGACY, odstraní DEV-6676). Volitelný
-// `hermes` je pozůstatek Buddyho GEN3 (skončil 2026-12-08), který se ignoruje.
+// `hermes` je pozůstatek Buddyho GEN3 (odstraněn 2026-12-08), který se ignoruje.
 function buddyBlock(runtime, hermes) {
   return {
     slug: "owner-buddy",

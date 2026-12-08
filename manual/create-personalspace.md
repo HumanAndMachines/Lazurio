@@ -24,7 +24,7 @@ Má-li vlastník Buddyho, přibude třetí private repo:
 ```
 
 Je to secret-free profil Buddyho GEN3 se `SOUL.md`, nikoli runtime backup.
-Buddy GEN3 (Hermes Agent) skončil 2026-12-08; dnešní Buddy je Buddy GEN4
+Buddy GEN3 (Hermes Agent) byl odstraněn 2026-12-08; Buddy, kterého Lazurio dodává, je Buddy GEN4
 v Lazurio Platform a běží v Osobním Prostředí svého uživatele (decision 0210,
 [manuál Buddyho](buddy.md)). Tento root příkaz Buddy repo nevytváří.
 
@@ -90,7 +90,7 @@ decision 0210 deklaruje `buddy.runtime.deployment_target:
 owner-personal-environment` a nenese `buddy.runtime.github_repo` ani
 `buddy.runtime.local_execution`; jiný cíl nebo tato pole failují stejně jako
 v šabloně Personalspace. Blok `buddy.hermes` je pozůstatek Buddyho GEN3: root
-i šablona ho přijmou a nic z něj nečtou ani nekontrolují.
+ho přijme a nic z něj nečte ani nekontroluje.
 
 Doctor odděluje strukturální platnost od rollout stavu. Dosavadní hostovaný
 blok (`owner-dedicated-personalspace-vps`, `local_execution: forbidden`

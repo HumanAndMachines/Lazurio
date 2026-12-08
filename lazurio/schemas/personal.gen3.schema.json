@@ -152,7 +152,7 @@
           "additionalProperties": true
         },
         "hermes": {
-          "description": "Jen pozůstatek: Buddy GEN3 (Hermes Agent) skončil 2026-12-08. Dosavadní personal.gen3.json blok buddy.hermes nesou; schéma ho přijme a nic z něj nečte ani nekontroluje. Dnešní Buddy je Buddy GEN4 v Lazurio Platform a tento blok nepotřebuje."
+          "description": "Jen pozůstatek: Buddy GEN3 (Hermes Agent) byl odstraněn 2026-12-08. Dosavadní personal.gen3.json blok buddy.hermes nesou; schéma ho přijme a nic z něj nečte ani nekontroluje. Buddy, kterého Lazurio dodává, je Buddy GEN4 v Lazurio Platform a tento blok nepotřebuje."
         }
       },
       "additionalProperties": true
