@@ -54,8 +54,7 @@
         "gbrain_path",
         "path",
         "repository",
-        "runtime",
-        "hermes"
+        "runtime"
       ],
       "properties": {
         "slug": {
@@ -68,7 +67,7 @@
         },
         "path": {
           "const": "buddy",
-          "description": "Volitelný Doctor-managed mount private Hermes Profile Distribution."
+          "description": "Volitelný Doctor-managed mount private profile repozitáře Buddyho."
         },
         "repository": {
           "type": "object",
@@ -111,7 +110,7 @@
                 "HumanAndMachine-ai/Buddy_GEN2",
                 "HumanAndMachines/Buddy"
               ],
-              "description": "Jen dosavadní hostovaný blok: runtime source Resident distribuce Buddyho nebo jejích předchůdců. Blok podle 0210 ho nenese; software Buddyho deklaruje hermes.software_repo."
+              "description": "Jen dosavadní hostovaný blok: runtime source Resident distribuce Buddyho nebo jejích předchůdců. Blok podle 0210 ho nenese."
             },
             "local_execution": {
               "const": "forbidden",
@@ -153,56 +152,7 @@
           "additionalProperties": true
         },
         "hermes": {
-          "type": "object",
-          "required": [
-            "software_repo",
-            "profile_format",
-            "profile_path"
-          ],
-          "properties": {
-            "software_repo": {
-              "enum": [
-                "Lazurio/hermes-agent",
-                "NousResearch/hermes-agent"
-              ],
-              "description": "Buddy podle decision 0210 bere Hermes Agent z forku Lazurio/hermes-agent. Přímý upstream NousResearch/hermes-agent přijme jen dosavadní hostovaný blok do své migrace (DEV-6676)."
-            },
-            "profile_format": {
-              "const": "hermes-profile-distribution"
-            },
-            "profile_path": {
-              "const": "buddy"
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      "if": {
-        "required": [
-          "runtime"
-        ],
-        "properties": {
-          "runtime": {
-            "required": [
-              "deployment_target"
-            ],
-            "properties": {
-              "deployment_target": {
-                "const": "owner-dedicated-personalspace-vps"
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "hermes": {
-            "properties": {
-              "software_repo": {
-                "const": "Lazurio/hermes-agent"
-              }
-            }
-          }
+          "description": "Jen pozůstatek: Buddy GEN3 (Hermes Agent) skončil 2026-12-08. Dosavadní personal.gen3.json blok buddy.hermes nesou; schéma ho přijme a nic z něj nečte ani nekontroluje. Dnešní Buddy je Buddy GEN4 v Lazurio Platform a tento blok nepotřebuje."
         }
       },
       "additionalProperties": true

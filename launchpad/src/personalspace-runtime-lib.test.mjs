@@ -186,11 +186,6 @@ function personalConfig(username) {
       runtime: {
         deployment_target: "owner-personal-environment",
       },
-      hermes: {
-        software_repo: "Lazurio/hermes-agent",
-        profile_format: "hermes-profile-distribution",
-        profile_path: "buddy",
-      },
       display_name: "Demo Buddy",
       application: { name: "Demo chat", type: "web", url: "https://chat.example.test/" },
       recurring_tasks: {

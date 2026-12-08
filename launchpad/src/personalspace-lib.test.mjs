@@ -57,11 +57,6 @@ function personalConfig(username, overrides = {}) {
       runtime: {
         deployment_target: "owner-personal-environment",
       },
-      hermes: {
-        software_repo: "Lazurio/hermes-agent",
-        profile_format: "hermes-profile-distribution",
-        profile_path: "buddy",
-      },
       gbrain_path: "gbrain",
     },
     repository: {
@@ -109,10 +104,6 @@ function personalConfig(username, overrides = {}) {
           runtime: {
             ...base.buddy.runtime,
             ...(overrides.buddy?.runtime ?? {}),
-          },
-          hermes: {
-            ...base.buddy.hermes,
-            ...(overrides.buddy?.hermes ?? {}),
           },
         },
     repository: { ...base.repository, ...(overrides.repository ?? {}) },
@@ -635,7 +626,7 @@ test("částečně migrovaný custody kontrakt failuje místo tichého defaultu"
   expect(result.apps).toHaveLength(0);
 });
 
-test("versionovaný Buddy binding failuje bez private Hermes distribution kontraktu", async () => {
+test("versionovaný Buddy binding failuje bez private profile repozitáře", async () => {
   const config = personalConfig("exampleuser");
   delete config.buddy.repository;
   const root = await createPersonalspaceFixture({
@@ -703,22 +694,41 @@ test("Buddy binding mimo Osobní Prostředí failuje (decision 0210)", async () 
   expect(result.apps).toHaveLength(0);
 });
 
-test("blok 0210 odmítne pole skončeného hostovaného modelu i Hermes mimo fork", async () => {
+test("blok 0210 odmítne pole skončeného hostovaného modelu", async () => {
   const result = await discoverOwnerSpace(personalConfig("exampleuser", {
     buddy: {
       runtime: {
         github_repo: "HumanAndMachines/Lazurio",
         local_execution: "forbidden",
       },
-      hermes: { software_repo: "NousResearch/hermes-agent" },
     },
     gbrain: forkGbrain,
   }));
   expect(result.failures.some((failure) => failure.includes("buddy.runtime.local_execution skončilo s decision 0210"))).toBe(true);
   expect(result.failures.some((failure) => failure.includes("buddy.runtime.github_repo skončilo s decision 0210"))).toBe(true);
-  expect(result.failures.some((failure) => failure.includes("buddy.hermes.software_repo musí být fork Lazurio/hermes-agent"))).toBe(true);
   expect(result.spaces[0].config_valid).toBe(false);
 });
+
+// Buddy GEN3 (Hermes Agent) skončil 2026-12-08. Dosavadní personal.gen3.json
+// blok buddy.hermes nesou dál; validace ho přijme a nic z něj nekontroluje.
+for (const [name, hermes] of [
+  ["úplný blok z doby Buddyho GEN3", {
+    software_repo: "Lazurio/hermes-agent",
+    profile_format: "hermes-profile-distribution",
+    profile_path: "buddy",
+  }],
+  ["přímý upstream", { software_repo: "NousResearch/hermes-agent" }],
+  ["neúplný nebo jiný tvar", { profile_format: "anything", extra: true }],
+]) {
+  test(`pozůstatek buddy.hermes (${name}) se přijme a ignoruje`, async () => {
+    const config = personalConfig("exampleuser", { gbrain: forkGbrain });
+    config.buddy.hermes = hermes;
+    const result = await discoverOwnerSpace(config);
+    expect(result.failures).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.spaces[0].config_valid).toBe(true);
+  });
+}
 
 test("dosavadní hostovaný Buddy zůstává validní s deprecation warningem a osobní slug nezávisí na názvu profilu", async () => {
   const result = await discoverOwnerSpace(personalConfig("exampleuser", {

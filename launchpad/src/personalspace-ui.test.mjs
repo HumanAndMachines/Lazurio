@@ -39,8 +39,12 @@ test("kanonická Personalspace schema kopie zůstává base kontraktem s privát
   expect(buddyRuntime.if.properties.deployment_target.const).toBe("owner-dedicated-personalspace-vps");
   expect(buddyRuntime.then.required).toEqual(["github_repo", "local_execution"]);
   expect(buddyRuntime.properties.local_execution.const).toBe("forbidden");
-  expect(schema.properties.buddy.else.properties.hermes.properties.software_repo.const)
-    .toBe("Lazurio/hermes-agent");
+  // Buddy GEN3 (Hermes Agent) skončil 2026-12-08: blok buddy.hermes je jen
+  // přijatý pozůstatek, není povinný a nic se v něm nekontroluje.
+  expect(schema.properties.buddy.required).not.toContain("hermes");
+  expect(Object.keys(schema.properties.buddy.properties.hermes)).toEqual(["description"]);
+  expect(schema.properties.buddy.if).toBeUndefined();
+  expect(schema.properties.buddy.else).toBeUndefined();
   // Identity invariant stavební kameny (patterny na repo/mount).
   expect(schema.properties.repository.properties.github_repo.pattern).toContain("_GEN3");
   expect(schema.properties.repository.properties.mount_path.pattern).toContain("personalspace/");
