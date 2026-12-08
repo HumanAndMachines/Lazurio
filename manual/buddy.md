@@ -8,8 +8,9 @@
 > Buddy GEN4 z 2026-11-16 a 0210); root záznam GEN3 je
 > [decision registr](decision-register.md).
 
-> **Buddyho dodává Lazurio Platform.** Buddy GEN4 je vlákno sdíleného
-> T3 Code v Osobním Prostředí svého uživatele. Buddy GEN3 byl Hermes Agent
+> **Buddy je součástí Lazurio Platform.** Podle rozhodnutí 0180 a 0210 je
+> Buddy GEN4 vlákno sdíleného T3 Code v Osobním Prostředí svého uživatele.
+> Buddy GEN3 byl Hermes Agent
 > z forku `Lazurio/hermes-agent`; fork je archivovaný. Stav Buddyho GEN3
 > a GEN4 vede rejstřík rozhodnutí v `Lazurio/LazurioPlatform` (0180, 0210). Tento root pro
 > Buddyho nic neinstaluje ani nepinuje.
@@ -22,7 +23,7 @@ T3 Code, ne na vlastní Mašině (0210, dodatek 0180 z 2026-11-16). Jediná
 osobní hostovaná Mašina uživatele (0153) je jeho Osobní Prostředí; kdo ho
 nemá, Buddyho nemá.
 
-- **Software.** Buddyho dodává Lazurio Platform; root GEN3 ho neinstaluje
+- **Software.** Buddy je součástí Lazurio Platform; root GEN3 ho neinstaluje
   a nedrží jeho pin. Paměť gbrain se bere z forku `Lazurio/gbrain`.
 - **Role a práva.** Pracuje bez sandboxu s plnými právy Osobního Prostředí
   (0210, 0172) a v právech a mandátech svého uživatele (0089). Tahy mu zadává

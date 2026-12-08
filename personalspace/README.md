@@ -104,7 +104,7 @@ argument a Buddy repo nevytváří. Blok `buddy` podle decision 0210 drží
 `runtime.deployment_target: owner-personal-environment`, bez
 `runtime.github_repo` a `runtime.local_execution`; stejný kontrakt kontroluje
 šablona Personalspace i root. Blok `buddy.hermes` je pozůstatek Buddyho GEN3
-(Hermes Agent; Buddyho dnes dodává Lazurio Platform jako Buddy GEN4); root ho přijme a nic z něj nečte.
+(Hermes Agent); root ho přijme a nic z něj nečte.
 Dosavadní hostovaný blok (`owner-dedicated-personalspace-vps`,
 `local_execution: forbidden`, `runtime.github_repo`) root do migrace instalace
 přijme a Doctor ho hlásí jako deprecation warning.

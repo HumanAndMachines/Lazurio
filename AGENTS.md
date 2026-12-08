@@ -187,12 +187,12 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
   hardware uživatele je klient mimo pool. Osobní Owner není host-admin
   a Osobní Prostředí nemá repozitáře Organizací; pracovní klony a běhy patří
   na přidělená Prostředí Organizace.
-- Buddy je jen pro člověka. Buddyho dodává Lazurio Platform; Buddy GEN4 je
-  vlákno sdíleného T3 Code s pamětí v gbrainu, které běží přímo v Osobním
-  Prostředí (0210, dodatek 0180 z 2026-11-16, `manual/buddy.md`). Tento root
-  Buddyho neinstaluje ani nepinuje; fork `Lazurio/hermes-agent` Buddyho GEN3
-  je archivovaný. Stav Buddyho GEN3 a GEN4 vede rejstřík rozhodnutí
-  v `Lazurio/LazurioPlatform` (0180, 0210). Je koordinátor vláken Chatu svého
+- Buddy je jen pro člověka. Je součástí Lazurio Platform, ne tohoto rootu:
+  root Buddyho neinstaluje ani nepinuje (`manual/buddy.md`). Podle rozhodnutí
+  0210 a dodatku 0180 z 2026-11-16 je Buddy GEN4 vlákno sdíleného T3 Code
+  s pamětí v gbrainu v Osobním Prostředí. Buddy GEN3 byl Hermes Agent
+  z archivovaného forku `Lazurio/hermes-agent`. Stav nasazení obou generací
+  vede rejstřík rozhodnutí v `Lazurio/LazurioPlatform` (0180, 0210). Je koordinátor vláken Chatu svého
   uživatele. Agenti ve vláknech s ním nekomunikují.
   Jeho instalace, paměť a konverzace patří Osobnímu Prostředí a Personalspace
   jeho Ownera; z jiného Prostředí do nich bez pokynu Ownera nesaháš.

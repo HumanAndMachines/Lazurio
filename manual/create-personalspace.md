@@ -24,9 +24,9 @@ Má-li vlastník Buddyho, přibude třetí private repo:
 ```
 
 Je to secret-free profil Buddyho GEN3 se `SOUL.md`, nikoli runtime backup.
-Buddyho dodává Lazurio Platform: Buddy GEN4 (Buddy GEN3 byl Hermes Agent)
-běží v Osobním Prostředí svého uživatele (decision 0210,
-[manuál Buddyho](buddy.md)). Tento root příkaz Buddy repo nevytváří.
+Buddy je součástí Lazurio Platform a běží v Osobním Prostředí svého
+uživatele (decision 0210, [manuál Buddyho](buddy.md)); Buddy GEN3 byl
+Hermes Agent. Tento root příkaz Buddy repo nevytváří.
 
 ## Na hostované osobní Mašině
 

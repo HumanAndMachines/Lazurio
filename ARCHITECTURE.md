@@ -10,11 +10,11 @@
 
 
 > **Buddy v Osobním Prostředí (decision 0210).** Buddy běží v Osobním
-> Prostředí svého uživatele. Buddyho dodává Lazurio Platform: Buddy GEN4
-> je vlákno sdíleného T3 Code v Osobním Prostředí (dodatek 0180
-> z 2026-11-16). Buddy GEN3 byl Hermes Agent z forku `Lazurio/hermes-agent`,
-> který je archivovaný; stav obou generací vede rejstřík rozhodnutí
-> v `Lazurio/LazurioPlatform`. Samostatný hostovaný Buddy na
+> Prostředí svého uživatele. Buddy je součástí Lazurio Platform; podle
+> dodatku 0180 z 2026-11-16 je Buddy GEN4 vlákno sdíleného T3 Code
+> v Osobním Prostředí. Buddy GEN3 byl Hermes Agent z forku
+> `Lazurio/hermes-agent`, který je archivovaný; stav nasazení obou generací
+> vede rejstřík rozhodnutí v `Lazurio/LazurioPlatform`. Samostatný hostovaný Buddy na
 > dedikované VPS, Resident distribuce Buddyho a Zulip skončily; dosavadní
 > hostované instalace se do své migrace řídí pravidly svého hostu. Pravidla pro
 > agenty drží [manuál Buddyho](manual/buddy.md).
@@ -189,8 +189,8 @@ Prostředí vznikají předem do zásoby (decision 0216). Server dané třídy n
 *Stanoviště* (decision 0217) je Pracovní Prostředí Organizace LazurioDevelopment přidělené jednomu člověku. Nese Lazurio root s Organizacemi, ve kterých má ten člověk živá práva, jako jeho počítač. Vůči ostatním Organizacím je jeho klientem. V tailnetu vlastního Conglomerate je už uzlem a k Prostředím jiných Organizací má jen dosah schváleného zařízení svého člověka (decision 0192), který deklaruje Admin každé té Organizace. Do tailnetu jiného Conglomerate vstupuje jen headless klientem, kterého schválí Admin té Organizace. Každý takový tailnet má na stanovišti vlastní síťový prostor, všechny běží naráz a vlákno tailnet volí u příkazu; globální profil, který by si vlákna přepínala, neexistuje. Mezi tailnety nic neroutuje. Personalspace na stanovišti není. Server LazurioDevelopment se nedělí na díly 0216; nese jen stanoviště, Prostředí Henry a Prostředí služeb, rozdělené na míru.
 
 Buddy a Prostředí Henry se liší vlastníkem, mandátem a správou dat. Buddy běží
-od decision 0210 v Osobním Prostředí svého uživatele, dnes jako Buddy GEN4:
-vlákno sdíleného T3 Code (stav Buddyho GEN3 na Hermes Agentovi vede rejstřík rozhodnutí).
+od decision 0210 v Osobním Prostředí svého uživatele; Buddy GEN4 je podle
+dodatku 0180 vlákno sdíleného T3 Code (stav nasazení vede rejstřík rozhodnutí).
 Automatizovanou
 práci Organizace nese Prostředí Henry: obyčejné Pracovní Prostředí Organizace
 s nastavenými automatizacemi, ve kterém práci dělají boti Lazurio MausBotu pod
