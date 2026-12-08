@@ -580,7 +580,7 @@ user's consent; do not rewrite the whole file. Verify it with
 an under-development feature is on; that is expected.
 
 Claude Code offers `AskUserQuestion` by default and nothing needs turning on.
-Hermes `clarify` renders the options as buttons in Telegram. The Lazurio fork
+The Lazurio fork
 of T3 Code will turn the feature on for its own Codex threads in Environments
 through a separate change that is still being prepared; do not rely on it
 until that change is deployed. Where no question tool exists, the text
