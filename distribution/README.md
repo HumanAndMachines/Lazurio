@@ -1,7 +1,8 @@
 # Lazurio resident distributions
 
-> **Buddy nemá Resident profil (decision 0210).** Buddy je Hermes Agent
-> v Osobním Prostředí svého uživatele ([manuál Buddyho](../manual/buddy.md)).
+> **Buddy nemá Resident profil (decision 0210).** Buddy GEN3 (Hermes Agent)
+> skončil 2026-12-08; dnešní Buddy je Buddy GEN4 v Lazurio Platform
+> ([manuál Buddyho](../manual/buddy.md)).
 > Profil `buddy`, jeho Zulip bridge, service a rollout příkazy a operator plane
 > pro jeho hosty se z tohoto source odstranily. Dosavadní hostované instalace
 > Buddyho běží dál ze svých nainstalovaných artefaktů podle pravidel svého
@@ -61,7 +62,7 @@ Resident Doctor ji transparentně ohlásí jako drift a updater ji nikdy potichu
 nepřepíše. Manifest sám není v cirkulárním file inventory; celý archiv včetně
 manifestu kryje vnější `.tar.sha256` sidecar. Doctor navíc zachytí chybějící
 nebo neočekávaný soubor, nesprávnou platformu, `.git`, jiný profil a drift
-exact Hermes pinu.
+exact pinů GBrainu a toolchainu.
 
 `organizations/` a `personalspace/` nejsou payload. Installer je později
 připojí jako explicitní perzistentní mutable mounty; Doctor jejich obsah
@@ -138,6 +139,10 @@ nezapne, dokud nebude mít vlastní atomický pointer adapter a failure testy.
 Build contract v1 vydává pouze profil `workspace`. Schema, builder, integrity
 engine a updater jsou profilově neutrální; každý další runtime profil nebo
 overlay se publikuje teprve s vlastním reviewovaným kontraktem a ověřením.
-Manifest v1 dál nese exact piny Hermesu, GBrainu a toolchainu: Resident Doctor
-je ověřuje a CLI provenance bez nich manifest nepřijme. Build ani updater sám
+Manifest v1 dál nese exact piny GBrainu a toolchainu: Resident Doctor je
+ověřuje a CLI provenance bez nich manifest nepřijme. Pin Hermesu skončil
+s Buddym GEN3 (2026-12-08): build ho už nevydává a artefakt nenese
+`resident/dependencies/hermes.json`. Kontrakt v1 se změnil na místě, protože
+z něj nevyšel žádný Release a změna jen ubírá povinné pole; blok
+`dependencies.hermes` ve starším manifestu čtenáři přijmou a ignorují. Build ani updater sám
 neopravňuje přístup na živý host, Release nebo production cutover.

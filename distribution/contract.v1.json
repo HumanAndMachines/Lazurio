@@ -106,7 +106,6 @@
     "resident/integrity.mjs",
     "resident/manifest.schema.json",
     "resident/profile.json",
-    "resident/dependencies/hermes.json",
     "resident/dependencies/gbrain.json",
     "resident/dependencies/toolchain.json",
     "lazurio/search-scopes.v1.json"

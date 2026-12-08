@@ -49,14 +49,8 @@ export function validateResidentManifest(manifest) {
     || manifest.source.commit_epoch < 0) {
     failures.push("invalid source provenance");
   }
-  const hermes = manifest.dependencies?.hermes;
-  if (hermes?.repository !== "Lazurio/hermes-agent"
-    || typeof hermes?.release_tag !== "string"
-    || hermes.release_tag.length === 0
-    || !/^[0-9a-f]{40}$/u.test(hermes?.commit ?? "")
-    || !/^[0-9a-f]{64}$/u.test(hermes?.lock_sha256 ?? "")) {
-    failures.push("invalid Hermes dependency pin");
-  }
+  // dependencies.hermes is a leftover of artifacts built before Buddy GEN3
+  // (Hermes Agent) was retired on 2026-12-08: accepted and ignored.
   const gbrain = manifest.dependencies?.gbrain;
   if (gbrain?.repository !== "Lazurio/gbrain"
     || gbrain?.release_tag !== null

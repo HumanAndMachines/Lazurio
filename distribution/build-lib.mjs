@@ -110,12 +110,6 @@ export async function buildResidentArtifact({
     profileDescriptor,
     readJsonBlob(repositoryRoot, tree, profileContract.evals),
   );
-  const hermes = readJsonBlob(
-    repositoryRoot,
-    tree,
-    "distribution/dependencies/hermes.json",
-  );
-  validateHermesPin(hermes, contract.artifact_contract_version);
   const gbrain = readJsonBlob(
     repositoryRoot,
     tree,
@@ -169,12 +163,6 @@ export async function buildResidentArtifact({
     entries,
     "resident/profile.json",
     readBlob(repositoryRoot, tree, profileContract.descriptor),
-    "0644",
-  );
-  addGeneratedEntry(
-    entries,
-    "resident/dependencies/hermes.json",
-    readBlob(repositoryRoot, tree, "distribution/dependencies/hermes.json"),
     "0644",
   );
   addGeneratedEntry(
@@ -241,12 +229,6 @@ export async function buildResidentArtifact({
       rollback_from: [contract.compatibility_version],
     },
     dependencies: {
-      hermes: {
-        repository: hermes.repository,
-        release_tag: hermes.release_tag,
-        commit: hermes.commit,
-        lock_sha256: hermes.lock_sha256,
-      },
       gbrain: {
         repository: gbrain.repository,
         release_tag: gbrain.release_tag,
@@ -364,21 +346,6 @@ function residentPackageJson() {
       "resident:doctor": "bun resident/doctor.mjs",
     },
   }, null, 2)}\n`;
-}
-
-function validateHermesPin(hermes, artifactContractVersion) {
-  if (
-    hermes?.schema_version !== "lazurio.resident.dependency-pin.v1"
-    || hermes?.id !== "hermes"
-    || hermes?.repository !== "Lazurio/hermes-agent"
-    || hermes?.upstream_repository !== "NousResearch/hermes-agent"
-    || !/^[0-9a-f]{40}$/.test(hermes?.commit ?? "")
-    || !/^[0-9a-f]{64}$/.test(hermes?.lock_sha256 ?? "")
-    || !hermes?.compatibility?.artifact_contract_versions?.includes(artifactContractVersion)
-    || hermes?.compatibility?.independent_self_update_allowed !== false
-  ) {
-    throw new Error("Hermes dependency pin is incomplete or incompatible");
-  }
 }
 
 function validateGbrainPin(gbrain, artifactContractVersion) {

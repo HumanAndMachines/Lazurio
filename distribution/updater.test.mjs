@@ -309,12 +309,10 @@ async function install(fixture, installRoot, mutableMountSources = {}) {
 async function buildFixture(root, version, target = currentResidentTarget()) {
   const [os, arch] = target.split("-");
   const artifactId = `lazurio-resident-workspace-${version}-${target}`;
-  const [hermesPinBytes, gbrainPinBytes, toolchainPinBytes] = await Promise.all([
-    readFile(join(import.meta.dir, "dependencies", "hermes.json")),
+  const [gbrainPinBytes, toolchainPinBytes] = await Promise.all([
     readFile(join(import.meta.dir, "dependencies", "gbrain.json")),
     readFile(join(import.meta.dir, "dependencies", "toolchain.json")),
   ]);
-  const hermesPin = JSON.parse(hermesPinBytes.toString("utf8"));
   const gbrainPin = JSON.parse(gbrainPinBytes.toString("utf8"));
   const toolchainPin = JSON.parse(toolchainPinBytes.toString("utf8"));
   const entries = new Map([
@@ -333,7 +331,6 @@ async function buildFixture(root, version, target = currentResidentTarget()) {
       mode: "0644",
     }],
     ["resident/profile.json", { bytes: Buffer.from(`${JSON.stringify({ schema_version: "lazurio.resident.profile.v1", id: "workspace" }, null, 2)}\n`), mode: "0644" }],
-    ["resident/dependencies/hermes.json", { bytes: hermesPinBytes, mode: "0644" }],
     ["resident/dependencies/gbrain.json", { bytes: gbrainPinBytes, mode: "0644" }],
     ["resident/dependencies/toolchain.json", { bytes: toolchainPinBytes, mode: "0644" }],
     ["fixture/version.txt", { bytes: Buffer.from(`${version}\n`), mode: "0644" }],
@@ -362,12 +359,6 @@ async function buildFixture(root, version, target = currentResidentTarget()) {
     build_contract: 1,
     compatibility: { resident_root: 1, rollback_from: [1] },
     dependencies: {
-      hermes: {
-        repository: hermesPin.repository,
-        release_tag: hermesPin.release_tag,
-        commit: hermesPin.commit,
-        lock_sha256: hermesPin.lock_sha256,
-      },
       gbrain: {
         repository: gbrainPin.repository,
         release_tag: gbrainPin.release_tag,

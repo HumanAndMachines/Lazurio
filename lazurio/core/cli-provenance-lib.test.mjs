@@ -270,7 +270,6 @@ function git(root, args) {
 
 function residentManifest() {
   const dependenciesRoot = resolve(import.meta.dir, "../../distribution/dependencies");
-  const hermes = JSON.parse(readFileSync(join(dependenciesRoot, "hermes.json"), "utf8"));
   const gbrain = JSON.parse(readFileSync(join(dependenciesRoot, "gbrain.json"), "utf8"));
   const toolchain = JSON.parse(readFileSync(join(dependenciesRoot, "toolchain.json"), "utf8"));
   return {
@@ -289,12 +288,6 @@ function residentManifest() {
     build_contract: 1,
     compatibility: { resident_root: 1, rollback_from: [1] },
     dependencies: {
-      hermes: {
-        repository: hermes.repository,
-        release_tag: hermes.release_tag,
-        commit: hermes.commit,
-        lock_sha256: hermes.lock_sha256,
-      },
       gbrain: {
         repository: gbrain.repository,
         release_tag: gbrain.release_tag,

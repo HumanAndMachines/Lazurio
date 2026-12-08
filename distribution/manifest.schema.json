@@ -122,37 +122,13 @@
     "dependencies": {
       "type": "object",
       "required": [
-        "hermes",
         "gbrain",
         "toolchain"
       ],
       "properties": {
         "hermes": {
           "type": "object",
-          "required": [
-            "repository",
-            "release_tag",
-            "commit",
-            "lock_sha256"
-          ],
-          "properties": {
-            "repository": {
-              "const": "Lazurio/hermes-agent"
-            },
-            "release_tag": {
-              "type": "string",
-              "minLength": 1
-            },
-            "commit": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{40}$"
-            },
-            "lock_sha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          },
-          "additionalProperties": false
+          "description": "Leftover only: artifacts built before Buddy GEN3 (Hermes Agent) was retired on 2026-12-08 carry the exact Hermes pin here. Builds no longer emit it; readers accept the block and ignore it."
         },
         "gbrain": {
           "type": "object",
