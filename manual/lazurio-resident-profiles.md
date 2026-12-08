@@ -1,8 +1,8 @@
 # Lazurio Resident a jeho profil Workspace
 
 > **Buddy nemá Resident profil (decision 0210).** Buddy běží v Osobním
-> Prostředí svého uživatele; Buddy GEN3 (Hermes Agent) byl odstraněn 2026-12-08
-> a Buddy, kterého Lazurio dodává, je Buddy GEN4 v Lazurio Platform. Co o něm platí, drží
+> Prostředí svého uživatele; dodává ho Lazurio Platform
+> (Buddy GEN4; Buddy GEN3 byl Hermes Agent). Co o něm platí, drží
 > [manuál Buddyho](https://github.com/HumanAndMachines/Lazurio/blob/main/manual/buddy.md).
 > Profil Buddyho v Resident distribuci, jeho Zulip bridge a operator plane
 > jeho hostů skončily. Dosavadní hostované instalace Buddyho se do své migrace

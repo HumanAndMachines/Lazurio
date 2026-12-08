@@ -10,11 +10,11 @@
 
 
 > **Buddy v Osobním Prostředí (decision 0210).** Buddy běží v Osobním
-> Prostředí svého uživatele. Buddy GEN3 (Hermes Agent z forku
-> `Lazurio/hermes-agent`) byl 2026-12-08 odstraněn z Osobních Prostředí,
-> kde běžel; Buddy, kterého Lazurio dodává, je Buddy GEN4 v Lazurio
-> Platform, vlákno sdíleného T3 Code v Osobním Prostředí (dodatek 0180
-> z 2026-11-16; stav nasazení vede rejstřík rozhodnutí). Samostatný hostovaný Buddy na
+> Prostředí svého uživatele. Buddyho dodává Lazurio Platform: Buddy GEN4
+> je vlákno sdíleného T3 Code v Osobním Prostředí (dodatek 0180
+> z 2026-11-16). Buddy GEN3 byl Hermes Agent z forku `Lazurio/hermes-agent`,
+> který je archivovaný; stav obou generací vede rejstřík rozhodnutí
+> v `Lazurio/LazurioPlatform`. Samostatný hostovaný Buddy na
 > dedikované VPS, Resident distribuce Buddyho a Zulip skončily; dosavadní
 > hostované instalace se do své migrace řídí pravidly svého hostu. Pravidla pro
 > agenty drží [manuál Buddyho](manual/buddy.md).
@@ -190,7 +190,7 @@ Prostředí vznikají předem do zásoby (decision 0216). Server dané třídy n
 
 Buddy a Prostředí Henry se liší vlastníkem, mandátem a správou dat. Buddy běží
 od decision 0210 v Osobním Prostředí svého uživatele, dnes jako Buddy GEN4:
-vlákno sdíleného T3 Code (Buddy GEN3 na Hermes Agentovi byl odstraněn 2026-12-08).
+vlákno sdíleného T3 Code (stav Buddyho GEN3 na Hermes Agentovi vede rejstřík rozhodnutí).
 Automatizovanou
 práci Organizace nese Prostředí Henry: obyčejné Pracovní Prostředí Organizace
 s nastavenými automatizacemi, ve kterém práci dělají boti Lazurio MausBotu pod

@@ -709,7 +709,7 @@ test("blok 0210 odmítne pole skončeného hostovaného modelu", async () => {
   expect(result.spaces[0].config_valid).toBe(false);
 });
 
-// Buddy GEN3 (Hermes Agent) byl odstraněn 2026-12-08. Dosavadní personal.gen3.json
+// Buddy GEN3 byl Hermes Agent. Dosavadní personal.gen3.json
 // blok buddy.hermes nesou dál; validace ho přijme a nic z něj nekontroluje.
 for (const [name, hermes] of [
   ["úplný blok z doby Buddyho GEN3", {

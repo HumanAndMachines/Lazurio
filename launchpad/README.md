@@ -746,7 +746,7 @@ personalspace/*/gbrain/                        (Obsidian-compatible markdown vau
   `runtime.deployment_target: owner-personal-environment`, bez
   `runtime.github_repo` a `runtime.local_execution`: Buddy běží v Osobním
   Prostředí svého uživatele. Blok `buddy.hermes` je pozůstatek Buddyho GEN3
-  (Hermes Agent byl odstraněn 2026-12-08); validace ho přijme a nic z něj nečte.
+  (Hermes Agent); validace ho přijme a nic z něj nečte.
   Dosavadní hostovaný blok (`owner-dedicated-personalspace-vps`,
   `local_execution: forbidden`, `runtime.github_repo`) zůstává validní do
   migrace své instalace a Doctor ho hlásí jako deprecation warning (DEV-6676).

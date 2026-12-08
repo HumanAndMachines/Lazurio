@@ -1,7 +1,7 @@
 # Lazurio resident distributions
 
-> **Buddy nemá Resident profil (decision 0210).** Buddy GEN3 (Hermes Agent)
-> byl odstraněn 2026-12-08; Buddy, kterého Lazurio dodává, je Buddy GEN4 v Lazurio Platform
+> **Buddy nemá Resident profil (decision 0210).** Buddyho dodává Lazurio
+> Platform (Buddy GEN4); Buddy GEN3 byl Hermes Agent
 > ([manuál Buddyho](../manual/buddy.md)).
 > Profil `buddy`, jeho Zulip bridge, service a rollout příkazy a operator plane
 > pro jeho hosty se z tohoto source odstranily. Dosavadní hostované instalace

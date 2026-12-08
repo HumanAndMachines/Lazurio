@@ -39,7 +39,7 @@ test("kanonická Personalspace schema kopie zůstává base kontraktem s privát
   expect(buddyRuntime.if.properties.deployment_target.const).toBe("owner-dedicated-personalspace-vps");
   expect(buddyRuntime.then.required).toEqual(["github_repo", "local_execution"]);
   expect(buddyRuntime.properties.local_execution.const).toBe("forbidden");
-  // Buddy GEN3 (Hermes Agent) byl odstraněn 2026-12-08: blok buddy.hermes je jen
+  // Buddy GEN3 byl Hermes Agent: blok buddy.hermes je jen
   // přijatý pozůstatek, není povinný a nic se v něm nekontroluje.
   expect(schema.properties.buddy.required).not.toContain("hermes");
   expect(Object.keys(schema.properties.buddy.properties.hermes)).toEqual(["description"]);
