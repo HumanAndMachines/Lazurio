@@ -1,8 +1,8 @@
 # Práce s forky
 
 Lazurio staví na open-source projektech a jejich forky drží samo Lazurio
-(třeba `Lazurio/t3code`, `Lazurio/OpenMausBot`, `Lazurio/hermes-agent`,
-`Lazurio/agent-browser` nebo `Lazurio/vaultwarden`). Fork si může založit
+(třeba `Lazurio/t3code`, `Lazurio/OpenMausBot`, `Lazurio/agent-browser`
+nebo `Lazurio/vaultwarden`). Fork si může založit
 i Organizace nebo jednotlivý uživatel. Tento manuál dává agentovi podklad,
 jak s forkem pracovat, aby zůstal čitelný, dal se obnovit a nerozešel se
 s Lazuriem.

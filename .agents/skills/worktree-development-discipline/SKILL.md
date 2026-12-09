@@ -88,9 +88,9 @@ autoritu.
    absence těchto polí advisory, ne falešná nevalidita. Owner se čte z plánu,
    sidecar není druhá autorita. Neukládej raw transcript, chain-of-thought,
    secrets ani absolutní transcript path.
-5. Nevytvářej nové worktrees v `/tmp`, vedle repa, v
-   `~/.hermes/worktrees`, `.claude/worktrees`, `.codex-tmp`,
-   `.pr-worktrees`, legacy `.worktrees/<code>` ani uvnitř jiného repa.
+5. Nevytvářej nové worktrees v `/tmp`, vedle repa, v `.claude/worktrees`,
+   `.codex-tmp`, `.pr-worktrees`, legacy `.worktrees/<code>` ani uvnitř
+   jiného repa.
 6. Pokud primary není na `main` nebo je dirty, nic ručně nezahazuj ani
    neobnovuj. `lazurio update` zachová cizí branch/commity a případnou
    necommitnutou práci uloží do pojmenovaného recovery stashe. Nový task

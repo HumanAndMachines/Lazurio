@@ -60,12 +60,12 @@ export const PERSONAL_APP_ID_PREFIX = "personal--";
 export const PERSONAL_SCHEMA_VERSION = "humanandmachines.personal.gen3.v1";
 
 // Buddy v Osobním Prostředí (decision 0210): blok `buddy` deklaruje
-// `runtime.deployment_target: owner-personal-environment` a Hermes Agent
-// z forku. Pole skončeného hostovaného modelu (`runtime.github_repo`,
-// `runtime.local_execution`) nenese. Stejný kontrakt drží `buddyStateIssues`
-// v Lazurio/PersonalspaceTemplate_GEN3.
+// `runtime.deployment_target: owner-personal-environment`. Pole skončeného
+// hostovaného modelu (`runtime.github_repo`, `runtime.local_execution`) nenese.
+// Blok `buddy.hermes` je jen pozůstatek Buddyho GEN3 (Hermes Agent skončil
+// 2026-12-08): přijme se a nic z něj nečteme ani nekontrolujeme. Stejný
+// kontrakt drží `buddyStateIssues` v Lazurio/PersonalspaceTemplate_GEN3.
 const BUDDY_DEPLOYMENT_TARGET = "owner-personal-environment";
-const BUDDY_HERMES_REPO = "Lazurio/hermes-agent";
 // LEGACY: dosavadní hostovaný Buddy na dedikované VPS z doby před 0210. Podle
 // 0210 bodu 1 zůstává do své migrace a řídí se pravidly svého hostu, proto root
 // jeho blok dál přijme a ohlásí jen deprecation warning; jinak by root jiného
@@ -81,7 +81,6 @@ const LEGACY_HOSTED_BUDDY_RUNTIME_REPOS = Object.freeze([
   "HumanAndMachine-ai/Buddy_GEN2",
   "HumanAndMachines/Buddy",
 ]);
-const LEGACY_HERMES_REPO = "NousResearch/hermes-agent";
 const CURRENT_GBRAIN_BINDING = Object.freeze({
   github_repo: "Lazurio/gbrain",
   install_source: "github:Lazurio/gbrain",
@@ -177,7 +176,7 @@ export function validatePersonalConfig(personal, schema, label) {
       failures.push(`${label}: buddy musí být objekt`);
     } else {
       for (const key of buddySpec.required ?? []) {
-        if (legacyCustody && ["path", "repository", "runtime", "hermes"].includes(key)) continue;
+        if (legacyCustody && ["path", "repository", "runtime"].includes(key)) continue;
         if (personal.buddy[key] === undefined) failures.push(`${label}: chybí buddy.${key}`);
       }
       checkString(personal.buddy, "slug", "buddy.slug", { required: true });
@@ -213,23 +212,7 @@ export function validatePersonalConfig(personal, schema, label) {
         for (const key of buddyRuntimeSpec.required ?? []) {
           if (personal.buddy.runtime?.[key] === undefined) failures.push(`${label}: chybí buddy.runtime.${key}`);
         }
-        const hermesSpec = buddySpec.properties?.hermes ?? {};
-        for (const key of hermesSpec.required ?? []) {
-          if (personal.buddy.hermes?.[key] === undefined) failures.push(`${label}: chybí buddy.hermes.${key}`);
-        }
         failures.push(...buddyRuntimeIssues(personal.buddy, label));
-        checkConst(
-          personal.buddy.hermes,
-          "profile_format",
-          hermesSpec.properties?.profile_format,
-          "buddy.hermes.profile_format",
-        );
-        checkConst(
-          personal.buddy.hermes,
-          "profile_path",
-          hermesSpec.properties?.profile_path,
-          "buddy.hermes.profile_path",
-        );
       }
     }
   }
@@ -338,7 +321,7 @@ export function validatePersonalConfig(personal, schema, label) {
 
 // `buddy.runtime` má dva přijímané tvary. Blok podle decision 0210 (Buddy
 // v Osobním Prostředí) se kontroluje stejně jako `buddyStateIssues` šablony
-// Personalspace: jiný cíl, pole skončeného modelu i Hermes mimo fork failují.
+// Personalspace: jiný cíl i pole skončeného modelu failují.
 // Dosavadní hostovaný blok (LEGACY, viz konstanty nahoře) musí být úplný
 // a známý; jeho platnost nese jen deprecation warning v `personalBindingWarnings`.
 function buddyRuntimeIssues(buddy, label) {
@@ -347,7 +330,6 @@ function buddyRuntimeIssues(buddy, label) {
   if (!runtime || typeof runtime !== "object" || Array.isArray(runtime)) {
     return [`${label}: buddy.runtime musí být objekt`];
   }
-  const hermesRepo = buddy.hermes?.software_repo;
   const failures = [];
   if (runtime.deployment_target === LEGACY_HOSTED_BUDDY_DEPLOYMENT_TARGET) {
     if (runtime.local_execution !== undefined && runtime.local_execution !== "forbidden") {
@@ -361,9 +343,6 @@ function buddyRuntimeIssues(buddy, label) {
     }
     for (const key of ["github_repo", "local_execution"]) {
       if (runtime[key] === undefined) failures.push(`${label}: chybí buddy.runtime.${key}`);
-    }
-    if (hermesRepo !== undefined && ![BUDDY_HERMES_REPO, LEGACY_HERMES_REPO].includes(hermesRepo)) {
-      failures.push(`${label}: buddy.hermes.software_repo musí být jedno z ${BUDDY_HERMES_REPO}, ${LEGACY_HERMES_REPO}`);
     }
     return failures;
   }
@@ -381,12 +360,9 @@ function buddyRuntimeIssues(buddy, label) {
   }
   if (runtime.github_repo !== undefined) {
     failures.push(
-      `${label}: buddy.runtime.github_repo skončilo s decision 0210 (Resident distribuce Buddyho skončila; `
-      + "software Buddyho deklaruje buddy.hermes.software_repo); pole odstraňte",
+      `${label}: buddy.runtime.github_repo skončilo s decision 0210 (Resident distribuce Buddyho skončila); `
+      + "pole odstraňte",
     );
-  }
-  if (hermesRepo !== undefined && hermesRepo !== BUDDY_HERMES_REPO) {
-    failures.push(`${label}: buddy.hermes.software_repo musí být fork ${BUDDY_HERMES_REPO} (decision 0210)`);
   }
   return failures;
 }
@@ -399,9 +375,8 @@ export function personalBindingWarnings(personal, label) {
     warnings.push(
       `${label}: buddy popisuje dosavadního hostovaného Buddyho na dedikované VPS; tento model skončil `
       + "s decision 0210. Instalace zůstává do své migrace a řídí se pravidly svého hostu. Po migraci "
-      + `do Osobního Prostředí přepište blok na buddy.runtime.deployment_target ${BUDDY_DEPLOYMENT_TARGET} `
-      + `a buddy.hermes.software_repo ${BUDDY_HERMES_REPO}, bez buddy.runtime.github_repo `
-      + "a buddy.runtime.local_execution (manual/buddy.md)",
+      + `do Osobního Prostředí přepište blok na buddy.runtime.deployment_target ${BUDDY_DEPLOYMENT_TARGET}, `
+      + "bez buddy.runtime.github_repo a buddy.runtime.local_execution (manual/buddy.md)",
     );
   }
   const gbrainSoftware = personal?.gbrain?.software;

@@ -1,7 +1,8 @@
 # Lazurio Resident a jeho profil Workspace
 
-> **Buddy nemá Resident profil (decision 0210).** Buddy je Hermes Agent
-> v Osobním Prostředí svého uživatele; co o něm platí, drží
+> **Buddy nemá Resident profil (decision 0210).** Buddy běží v Osobním
+> Prostředí svého uživatele a je součástí Lazurio Platform
+> (Buddy GEN3 byl Hermes Agent). Co o něm platí, drží
 > [manuál Buddyho](https://github.com/HumanAndMachines/Lazurio/blob/main/manual/buddy.md).
 > Profil Buddyho v Resident distribuci, jeho Zulip bridge a operator plane
 > jeho hostů skončily. Dosavadní hostované instalace Buddyho se do své migrace
@@ -84,7 +85,7 @@ gate a rollout pořadí drží `manual/lazurio-runtime-install-interface.md`.
 Pro automatizovanou práci Organizace se žádný další Resident profil nestaví.
 Nese ji Prostředí Henry: obyčejné Pracovní Prostředí Organizace s nastavenými
 automatizacemi, ve kterém práci dělají boti Lazurio MausBotu (decisions 0169
-a 0170 s dodatkem z 2026-10-19). Hermes zůstává jen Buddymu.
+a 0170 s dodatkem z 2026-10-19).
 
 ## Instalace, aktualizace a rollback
 

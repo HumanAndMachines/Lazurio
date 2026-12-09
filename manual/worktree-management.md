@@ -146,7 +146,7 @@ cesta:
 ```
 
 Agent nesmí založit sibling složku `<repo>-worktrees`, worktree v home,
-`~/.hermes/worktrees`, `/tmp` ani worktree jednoho repa uvnitř `.worktrees`
+`/tmp` ani worktree jednoho repa uvnitř `.worktrees`
 jiného repa. Jeden cross-repo plán smí vlastnit environmenty v každém
 dotčeném repu, vždy jeden na pull request; každý zůstává samostatná Git
 historie, branch a PR. Sidecar v consumer repu odkazuje na authority-relative

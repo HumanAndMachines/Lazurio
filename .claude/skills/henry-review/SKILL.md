@@ -4,10 +4,6 @@ description: Použij, když pull request potřebuje review Henryho Organizace, n
 version: 1.0.0
 author: Lazurio
 license: MIT
-metadata:
-  hermes:
-    tags: [github, pull-requests, review, persona, mausbot]
-    related_skills: [worktree-development-discipline]
 ---
 
 # Henry review

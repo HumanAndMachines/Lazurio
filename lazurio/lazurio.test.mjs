@@ -153,8 +153,9 @@ test("legacy custody výjimka zůstává čitelná stejně jako v Personalspace 
 });
 
 // Blok `buddy` podle decision 0210 a dosavadní hostovaný blok, který podle
-// 0210 bodu 1 zůstává do své migrace (LEGACY, odstraní DEV-6676).
-function buddyBlock(runtime, softwareRepo = "Lazurio/hermes-agent") {
+// 0210 bodu 1 zůstává do své migrace (LEGACY, odstraní DEV-6676). Volitelný
+// `hermes` je pozůstatek Buddyho GEN3 (Hermes Agent), který se ignoruje.
+function buddyBlock(runtime, hermes) {
   return {
     slug: "owner-buddy",
     gbrain_path: "gbrain",
@@ -165,22 +166,25 @@ function buddyBlock(runtime, softwareRepo = "Lazurio/hermes-agent") {
       mount_strategy: "doctor-managed-nested-repo",
     },
     runtime,
-    hermes: {
-      software_repo: softwareRepo,
-      profile_format: "hermes-profile-distribution",
-      profile_path: "buddy",
-    },
+    ...(hermes === undefined ? {} : { hermes }),
   };
 }
+
+const leftoverHermes = {
+  software_repo: "Lazurio/hermes-agent",
+  profile_format: "hermes-profile-distribution",
+  profile_path: "buddy",
+};
 
 test("Buddy v Osobním Prostředí (decision 0210) i dosavadní hostovaný Buddy jsou autoritativní context source", async () => {
   for (const buddy of [
     buddyBlock({ deployment_target: "owner-personal-environment" }),
+    buddyBlock({ deployment_target: "owner-personal-environment" }, leftoverHermes),
     buddyBlock({
       github_repo: "HumanAndMachines/Buddy_GEN2",
       deployment_target: "owner-dedicated-personalspace-vps",
       local_execution: "forbidden",
-    }, "NousResearch/hermes-agent"),
+    }, { software_repo: "NousResearch/hermes-agent" }),
   ]) {
     const root = await tempRoot("lazurio-buddy-0210-rootless-manifest-");
     await writeJson(join(root, "personal.gen3.json"), personalConfig("owner-login", { buddy }));

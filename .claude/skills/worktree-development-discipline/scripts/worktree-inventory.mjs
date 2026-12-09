@@ -3,7 +3,7 @@
 import { access, lstat, opendir, readFile, readdir, realpath } from "node:fs/promises";
 import { constants, existsSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import {
   hasRepositoryDbAuthorityMarker,
   readMissionControlRepositoryDbAuthority,
@@ -1120,12 +1120,6 @@ async function scanLocalOrphans(primaryRoot, commonDir, records, options = {}) {
       path: dirname(primaryRoot),
       pathClass: "external",
       skippedNames: new Set([basename(primaryRoot)]),
-      ownerOnly: true,
-    },
-    {
-      path: join(homedir(), ".hermes", "worktrees"),
-      pathClass: "external",
-      skippedNames: new Set(),
       ownerOnly: true,
     },
     {

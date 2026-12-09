@@ -4,10 +4,6 @@ description: Use whenever a Task Agent creates a new Lazurio Module, converts an
 version: 1.0.0
 author: Lazurio
 license: MIT
-metadata:
-  hermes:
-    tags: [module, standard, typescript, bun, launchpad, conformance, scaffold]
-    related_skills: [worktree-development-discipline]
 ---
 
 # Lazurio Module Standard

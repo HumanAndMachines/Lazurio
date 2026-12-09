@@ -23,10 +23,10 @@ Má-li vlastník Buddyho, přibude třetí private repo:
 <login>/<login>-buddy
 ```
 
-Je to secret-free Hermes Profile Distribution se `SOUL.md`, nikoli runtime
-backup nebo fork Hermes softwaru. Buddy běží v Osobním Prostředí svého uživatele
-(decision 0210, [manuál Buddyho](buddy.md)); tento root příkaz Buddy repo
-nevytváří.
+Je to secret-free profil Buddyho GEN3 se `SOUL.md`, nikoli runtime backup.
+Buddy je součástí Lazurio Platform a běží v Osobním Prostředí svého
+uživatele (decision 0210, [manuál Buddyho](buddy.md)); Buddy GEN3 byl
+Hermes Agent. Tento root příkaz Buddy repo nevytváří.
 
 ## Na hostované osobní Mašině
 
@@ -87,10 +87,10 @@ upstream
 Pro Personalspace bez Buddyho může být tato lokální aktivace záměrná. Parser
 odmítá samotný `--with-buddy` a třetí repo nevytváří. Blok `buddy` podle
 decision 0210 deklaruje `buddy.runtime.deployment_target:
-owner-personal-environment` a `buddy.hermes.software_repo:
-Lazurio/hermes-agent` a nenese `buddy.runtime.github_repo` ani
-`buddy.runtime.local_execution`; jiný cíl, tato pole nebo Hermes mimo fork
-failují stejně jako v šabloně Personalspace.
+owner-personal-environment` a nenese `buddy.runtime.github_repo` ani
+`buddy.runtime.local_execution`; jiný cíl nebo tato pole failují stejně jako
+v šabloně Personalspace. Blok `buddy.hermes` je pozůstatek Buddyho GEN3: root
+ho přijme a nic z něj nečte ani nekontroluje.
 
 Doctor odděluje strukturální platnost od rollout stavu. Dosavadní hostovaný
 blok (`owner-dedicated-personalspace-vps`, `local_execution: forbidden`
@@ -98,9 +98,8 @@ a známý `runtime.github_repo`) zůstává do migrace své instalace validní
 a Doctor ho hlásí jako deprecation warning odkazující na decision 0210;
 neúplný hostovaný blok nebo neznámý runtime source dál failují.
 `buddy.slug` je stabilní osobní identita a nemusí kopírovat technický název
-private profile repozitáře. Buddy bere Hermes Agent a gbrain z forků
-`Lazurio/hermes-agent` a `Lazurio/gbrain`; přímý upstream gbrainu je
-u Personalspace s Buddym jen warning.
+private profile repozitáře. Buddy bere gbrain z forku `Lazurio/gbrain`;
+přímý upstream gbrainu je u Personalspace s Buddym jen warning.
 
 ## Když owner repo už existuje
 
@@ -148,9 +147,9 @@ GitHub visibility owner, gbrain a volitelného Buddy repa. Nestačí deklarace
 `private` v manifestu: public, internal, nedostupné nebo neověřitelné repo je
 hard failure. Samotná dostupnost gbrain CLI ještě neznamená aktivovaný brain.
 
-U Personalspace s Buddym ověřuje gbrain, Hermes a MCP Osobní Prostředí, ve
-kterém Buddy běží (decision 0210); dosavadní hostované instalace se do své
-migrace řídí pravidly svého hostu. Hranici drží [manuál Buddyho](buddy.md).
+U Personalspace s Buddym ověřuje gbrain a MCP Osobní Prostředí, ve kterém
+Buddy běží (decision 0210); dosavadní hostované instalace se do své migrace
+řídí pravidly svého hostu. Hranici drží [manuál Buddyho](buddy.md).
 
 Pokud gate selže, neopravuj ho přidáním submodulu ani zveřejněním repa. Oprav
 remote/visibility/mount podle diagnostiky nebo smaž pouze necommitnutý lokální

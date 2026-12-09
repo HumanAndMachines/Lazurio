@@ -1032,7 +1032,7 @@ function personalSchemaFor(manifest) {
       );
     legacyPersonalSchema.properties.buddy.required =
       legacyPersonalSchema.properties.buddy.required.filter(
-        (key) => !["path", "repository", "runtime", "hermes"].includes(key),
+        (key) => !["path", "repository", "runtime"].includes(key),
       );
   }
   return legacyPersonalSchema;

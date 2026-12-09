@@ -532,7 +532,7 @@ novém spuštění Codexu. Codex na zapnutou funkci ve vývoji upozorní
 varováním; to je očekávané.
 
 Claude Code nabízí `AskUserQuestion` ve výchozím stavu a nic se nezapíná.
-Hermes `clarify` vykreslí v Telegramu volby jako tlačítka. Fork T3 Code
+Fork T3 Code
 v Lazuriu funkci pro svá vlákna Codexu v Prostředích zapne samostatnou
 změnou, která se teprve připravuje; do jejího nasazení na ni nespoléhej.
 Kde nástroj chybí, platí textový fallback z decision 0211.

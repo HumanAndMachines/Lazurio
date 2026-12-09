@@ -121,12 +121,10 @@ test("Workspace build is deterministic, schema-valid, non-Git and self-verifying
   expect(first.manifest.profile).toBe("workspace");
   expect(first.manifest.source.repository).toBe("HumanAndMachines/Lazurio");
   expect(first.manifest.role_overlays).toEqual([]);
-  // The workspace artifact contract v1 still carries the exact Hermes, GBrain
-  // and toolchain pins; the Resident Doctor and the CLI provenance check them.
-  expect(first.manifest.dependencies.hermes).toMatchObject({
-    repository: "Lazurio/hermes-agent",
-    commit: "3ef6bbd201263d354fd83ec55b3c306ded2eb72a",
-  });
+  // The workspace artifact contract v1 carries the exact GBrain and toolchain
+  // pins; the Resident Doctor and the CLI provenance check them. The Hermes pin
+  // left with Buddy GEN3 (retired 2026-12-08).
+  expect(first.manifest.dependencies.hermes).toBeUndefined();
   expect(first.manifest.dependencies.gbrain).toMatchObject({
     repository: "Lazurio/gbrain",
     version: "0.42.67.0",
@@ -177,7 +175,6 @@ test("Workspace build is deterministic, schema-valid, non-Git and self-verifying
     "scripts/worktree-create-lib.mjs",
     "scripts/worktree-create-lock.mjs",
     "resident/integrity.mjs",
-    "resident/dependencies/hermes.json",
     "resident/dependencies/gbrain.json",
     "resident/dependencies/toolchain.json",
   ]));
@@ -193,6 +190,7 @@ test("Workspace build is deterministic, schema-valid, non-Git and self-verifying
     || path.startsWith("resident/services/")
     || path === "manual/update-installed-resident.md")).toBe(false);
   expect(paths.some((path) => path.startsWith("provisioning/"))).toBe(false);
+  expect(paths).not.toContain("resident/dependencies/hermes.json");
   expect(paths.some((path) => path.startsWith(".agents/skills/"))).toBe(false);
   const forbiddenPublicPatterns = [
     { label: "private migration provenance", pattern: /"migrated_from"\s*:/u },

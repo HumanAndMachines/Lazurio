@@ -52,8 +52,8 @@ personalspace/
     │   └── <modul>/            #   repa <owner>/<modul> na osobním GitHubu)
     ├── gbrain/                 # privátní paměťové data repo vlastníka
     │                           #   (přístup jen uživatel + volitelný Buddy)
-    ├── buddy/                  # volitelný mount private Hermes Profile
-    │                           #   Distribution Buddyho (bez secrets)
+    ├── buddy/                  # volitelný mount private profilu
+    │                           #   Buddyho GEN3 (bez secrets)
     ├── secrets/                # owner-scoped secret custody (viz níže)
     └── README.md
 ```
@@ -101,10 +101,10 @@ a cross-platform evidence drží `CAC-0071`.
 
 Root příkaz Buddyho nezakládá: parser `--with-buddy` odmítá jako neznámý
 argument a Buddy repo nevytváří. Blok `buddy` podle decision 0210 drží
-`runtime.deployment_target: owner-personal-environment` a
-`hermes.software_repo: Lazurio/hermes-agent`, bez `runtime.github_repo`
-a `runtime.local_execution`; stejný kontrakt kontroluje šablona Personalspace
-i root.
+`runtime.deployment_target: owner-personal-environment`, bez
+`runtime.github_repo` a `runtime.local_execution`; stejný kontrakt kontroluje
+šablona Personalspace i root. Blok `buddy.hermes` je pozůstatek Buddyho GEN3
+(Hermes Agent); root ho přijme a nic z něj nečte.
 Dosavadní hostovaný blok (`owner-dedicated-personalspace-vps`,
 `local_execution: forbidden`, `runtime.github_repo`) root do migrace instalace
 přijme a Doctor ho hlásí jako deprecation warning.
@@ -144,7 +144,7 @@ Adresáře se drží lokálně s módem `0700`, secret soubory s módem `0600`.
 Do Gitu patří jen tento standard a no-secret runbooky, nikdy skutečné secret
 hodnoty ani obsah JSON souborů. Personalspace ani jeho secrets custody se
 nesdílejí.
-Buddy/Hermes provider auth, sessions a runtime secrets patří jen do custody
+Provider auth, sessions a runtime secrets Buddyho patří jen do custody
 Osobního Prostředí, ve kterém Buddy běží (u dosavadních hostovaných instalací
 do custody jejich hostu); do profilu `buddy/` ani do Gitu nikdy.
 Detailní pravidla jsou v `manual/security/local-secret-custody.md`

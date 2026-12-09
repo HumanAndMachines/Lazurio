@@ -9,8 +9,12 @@
 > jsou dosavadní implementace k migraci; nejde o okamžitou změnu runtime.
 
 
-> **Buddy v Osobním Prostředí (decision 0210).** Buddy je Hermes Agent, který
-> běží v Osobním Prostředí svého uživatele. Samostatný hostovaný Buddy na
+> **Buddy v Osobním Prostředí (decision 0210).** Buddy běží v Osobním
+> Prostředí svého uživatele. Buddy je součástí Lazurio Platform; podle
+> dodatku 0180 z 2026-11-16 je Buddy GEN4 vlákno sdíleného T3 Code
+> v Osobním Prostředí. Buddy GEN3 byl Hermes Agent z forku
+> `Lazurio/hermes-agent`, který je archivovaný; stav nasazení obou generací
+> vede rejstřík rozhodnutí v `Lazurio/LazurioPlatform`. Samostatný hostovaný Buddy na
 > dedikované VPS, Resident distribuce Buddyho a Zulip skončily; dosavadní
 > hostované instalace se do své migrace řídí pravidly svého hostu. Pravidla pro
 > agenty drží [manuál Buddyho](manual/buddy.md).
@@ -184,8 +188,10 @@ Prostředí vznikají předem do zásoby (decision 0216). Server dané třídy n
 
 *Stanoviště* (decision 0217) je Pracovní Prostředí Organizace LazurioDevelopment přidělené jednomu člověku. Nese Lazurio root s Organizacemi, ve kterých má ten člověk živá práva, jako jeho počítač. Vůči ostatním Organizacím je jeho klientem. V tailnetu vlastního Conglomerate je už uzlem a k Prostředím jiných Organizací má jen dosah schváleného zařízení svého člověka (decision 0192), který deklaruje Admin každé té Organizace. Do tailnetu jiného Conglomerate vstupuje jen headless klientem, kterého schválí Admin té Organizace. Každý takový tailnet má na stanovišti vlastní síťový prostor, všechny běží naráz a vlákno tailnet volí u příkazu; globální profil, který by si vlákna přepínala, neexistuje. Mezi tailnety nic neroutuje. Personalspace na stanovišti není. Server LazurioDevelopment se nedělí na díly 0216; nese jen stanoviště, Prostředí Henry a Prostředí služeb, rozdělené na míru.
 
-Buddy a Prostředí Henry se liší vlastníkem, mandátem a správou dat. Buddy je od
-decision 0210 Hermes Agent v Osobním Prostředí svého uživatele. Automatizovanou
+Buddy a Prostředí Henry se liší vlastníkem, mandátem a správou dat. Buddy běží
+od decision 0210 v Osobním Prostředí svého uživatele; Buddy GEN4 je podle
+dodatku 0180 vlákno sdíleného T3 Code (stav nasazení vede rejstřík rozhodnutí).
+Automatizovanou
 práci Organizace nese Prostředí Henry: obyčejné Pracovní Prostředí Organizace
 s nastavenými automatizacemi, ve kterém práci dělají boti Lazurio MausBotu pod
 vlastním GitHub účtem persony a ve kterém může pracovat i uživatel (decisions
@@ -199,7 +205,7 @@ vlastním GitHub účtem persony a ve kterém může pracovat i uživatel (decis
 | Paměť | osobní GBrain | paměť Lazurio MausBotu, oddělená pro každou Organizaci |
 | Síťová bezpečnostní hranice | Ownerova | organizační |
 | Přístupy | delegace Ownera | granty Organizace pro vlastní GitHub účet persony |
-| Technický základ | Hermes Agent v Osobním Prostředí | Pracovní Prostředí Organizace s týmem botů Lazurio MausBotu |
+| Technický základ | vlákno sdíleného T3 Code v Osobním Prostředí (Buddy GEN4) | Pracovní Prostředí Organizace s týmem botů Lazurio MausBotu |
 
 Buddyho oslovuje jen jeho uživatel, Owner Osobního Prostředí, a jen on mu zadává
 tahy (decision 0210 body 4 a 12). Owner Mašinu vlastní a může ji měnit. Buddy
@@ -391,7 +397,7 @@ procesu popisuje [dokumentace Launchpadu](launchpad/README.md).
 
 ## Konverzační a nástrojové povrchy
 
-- **Osobní kontakt s Buddym používá podporovaný kanál Hermesu.** Soukromý obsah zůstává v osobní hranici.
+- **Osobní kontakt s Buddym probíhá v jeho vlákně v Osobním Prostředí.** Soukromý obsah zůstává v osobní hranici.
 - **GitHub Discussions je cílová asynchronní organizační domluva.** Odeslání zprávy neznamená okamžité převzetí úkolu; implementace doručování zbývá ověřit. Mission Control dál drží úkoly a jejich stav.
 - **T3 Code nebo jiné agentní CLI je chat s Agenty na Mašině.** Slouží
   konkrétní práci, opravám a diagnostice.
@@ -519,7 +525,7 @@ ani worktrees. Konkrétní produkční topologie vyžaduje vlastní kontrakt.
 
 | Druh informace | Kanonický domov |
 | --- | --- |
-| Osobní konverzace s Buddym | Podporovaný soukromý kanál Hermesu / osobní prostředí |
+| Osobní konverzace s Buddym | Buddyho vlákno v Osobním Prostředí |
 | Asynchronní organizační domluva (cílově) | GitHub Discussions příslušného repozitáře |
 | Dlouhodobá znalost Residenta | GBrain |
 | Software, dokumentace a review | GitHub |

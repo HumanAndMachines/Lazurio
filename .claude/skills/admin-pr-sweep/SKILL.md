@@ -4,10 +4,6 @@ description: Use when an Organization Admin asks to inventory and close out ever
 version: 1.0.0
 author: Lazurio
 license: MIT
-metadata:
-  hermes:
-    tags: [organization-admin, github, pull-requests, cross-organization, sweep]
-    related_skills: [worktree-development-discipline]
 ---
 
 # Admin PR Sweep

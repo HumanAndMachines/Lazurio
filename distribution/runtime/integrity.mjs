@@ -179,27 +179,6 @@ export async function verifyArtifactTree(artifactRoot, {
     );
   }
 
-  try {
-    const hermes = JSON.parse(
-      await readFile(join(artifactRoot, "resident", "dependencies", "hermes.json"), "utf8"),
-    );
-    check(
-      "hermes-pin",
-      hermes?.repository === manifest.dependencies.hermes.repository
-        && hermes?.release_tag === manifest.dependencies.hermes.release_tag
-        && hermes?.commit === manifest.dependencies.hermes.commit
-        && hermes?.lock_sha256 === manifest.dependencies.hermes.lock_sha256
-        && hermes?.compatibility?.independent_self_update_allowed === false,
-      "exact fork release, commit and lock digest match the artifact manifest",
-    );
-  } catch (error) {
-    check(
-      "hermes-pin",
-      false,
-      `Hermes pin cannot be read: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-
   return { ok: failures.length === 0, failures, checks, manifest };
 }
 

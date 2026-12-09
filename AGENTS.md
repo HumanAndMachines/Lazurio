@@ -187,11 +187,12 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
   hardware uživatele je klient mimo pool. Osobní Owner není host-admin
   a Osobní Prostředí nemá repozitáře Organizací; pracovní klony a běhy patří
   na přidělená Prostředí Organizace.
-- Buddy je jen pro člověka: nabrífovaný Hermes Agent z forku
-  `Lazurio/hermes-agent` s pamětí v gbrainu, který běží přímo v Osobním
-  Prostředí (0210, `manual/buddy.md`). Je koordinátor: jednoduchý úkol zhruba
-  do dvou minut udělá sám, ostatní práci dává botům MausBotu v Prostředí, kam
-  patří. Vlákna T3 Code smí číst, ale zakládá a vede je jen na žádost
+- Buddy je jen pro člověka. Je součástí Lazurio Platform, ne tohoto rootu:
+  root Buddyho neinstaluje ani nepinuje (`manual/buddy.md`). Podle rozhodnutí
+  0210 a dodatku 0180 z 2026-11-16 je Buddy GEN4 vlákno sdíleného T3 Code
+  s pamětí v gbrainu v Osobním Prostředí. Buddy GEN3 byl Hermes Agent
+  z archivovaného forku `Lazurio/hermes-agent`. Stav nasazení obou generací
+  vede rejstřík rozhodnutí v `Lazurio/LazurioPlatform` (0180, 0210). Je koordinátor vláken Chatu svého
   uživatele. Agenti ve vláknech s ním nekomunikují.
   Jeho instalace, paměť a konverzace patří Osobnímu Prostředí a Personalspace
   jeho Ownera; z jiného Prostředí do nich bez pokynu Ownera nesaháš.
@@ -282,7 +283,7 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
   zakládáš `lazurio module create` nebo z Dashboardu a konformanci ověřuje
   `lazurio module setup`. Launchpad odchylky Modulu neobchází, opravíš je
   v Modulu.
-- **Forky** (třeba T3 Code, MausBot, Hermes): vycházíš z modelu Lazuria, ne
+- **Forky** (třeba T3 Code, MausBot): vycházíš z modelu Lazuria, ne
   z modelu forku, a pracuješ podle `manual/forks.md`.
 - **Delegace:** self-report subagenta není důkaz; QA gate drží ten, kdo
   delegoval.
@@ -353,7 +354,7 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
 ## Otázky, issues a poznatky
 
 - **Uživatele se ptáš nástrojem na otázky** (0211; Claude Code
-  `AskUserQuestion`, Codex `request_user_input`, Hermes `clarify`), ne jen
+  `AskUserQuestion`, Codex `request_user_input`), ne jen
   textem: otázka v textu zapadne a vlákno stojí, i když vypadá, že pracuje.
   Stejně položíš i žádost, aby uživatel něco udělal: zadal ověřovací kód,
   přihlásil se, něco potvrdil nebo zkontroloval. Do otázky napíšeš, co přesně
