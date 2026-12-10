@@ -29,6 +29,10 @@ smí ten uživatel sám. Správcovské role uživatele k tomu nic nepřidávají
 | `Calendars.ReadWrite` | číst, zakládat, měnit a rušit schůzky; účastníkům tím odcházejí pozvánky a zrušení |
 | `Files.ReadWrite.All` | číst, nahrávat, měnit a mazat soubory v OneDrivu a knihovnách SharePointu, vytvářet odkazy ke sdílení a zvát lidi |
 | `Sites.Read.All` | najít weby SharePointu, jejich knihovny a seznamy |
+| `Sites.ReadWrite.All` (jen když Organizace zapne zápis do seznamů, místo `Sites.Read.All`) | přidat a změnit položku existujícího seznamu SharePointu; mazat, zakládat seznamy, sdílet ani měnit oprávnění agent nemůže, protože tyto operace Lazurio do Integrace nedává |
+| `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` (jen s Teams) | číst týmy, kanály a jejich zprávy s odpověďmi |
+| `Chat.Read` (jen s Teams) | číst chaty a jejich zprávy |
+| `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` (jen s Teams) | najít schůzku podle odkazu z pozvánky a číst její přepis |
 | `openid`, `profile`, `email`, `offline_access`, `User.Read` | přihlášení, vlastní profil, obnova přihlášení |
 
 Co aplikace nemá:
@@ -36,7 +40,11 @@ Co aplikace nemá:
 - `Mail.Send`: agenti nemohou odeslat e-mail, jen připravit koncept;
 - žádná aplikační oprávnění ani přístup k adresáři, uživatelům, skupinám
   nebo nastavení tenantu;
-- Teams zatím ne.
+- odesílání, úpravy a mazání zpráv v Teams ani nahrávky schůzek: zprávu do
+  Teams připraví agent a odešle ji uživatel.
+
+Souhlas udělte vždy na celý seznam oprávnění najednou. Nový souhlas za
+organizaci může zrušit oprávnění, která jste udělili dřív.
 
 Zápisy a mazání nebrání oprávnění, ale pravidla práce agentů: navenek
 viditelnou změnu dělají jen na pokyn uživatele.

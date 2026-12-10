@@ -46,7 +46,10 @@ Stránku pro IT oddělení firmy drží [microsoft-365-for-it.md](microsoft-365-
   ([tvar a pravidla](../lazurio-manifest-family.md#microsoft-365-company-app-settingsintegrationsmicrosoft365)).
   Environment podle nich zaregistruje aplikaci do svého Executoru
   ([executor.md](executor.md)). `apps` vybírá části (`outlook` = pošta a
-  kalendář, `one_drive`, `share_point`) a tím i jejich oprávnění.
+  kalendář, `one_drive`, `share_point`, `microsoft_teams`) a tím i jejich
+  oprávnění. Přepínače `send_mail` (odeslání schváleného konceptu pošty)
+  a `write_sites` (zápis do položek seznamů SharePointu) jsou volitelné
+  a chybějící znamená vypnuto.
 - **Jeden účet, jedno přihlášení.** Uživatel v Apps → Integrace u Microsoftu
   365 zvolí „Přidat účet“, jednou se ve svém prohlížeči přihlásí pracovním
   účtem a účet je připojený. Agenti pak používají jeho poštu, kalendář,
@@ -63,7 +66,15 @@ Stránku pro IT oddělení firmy drží [microsoft-365-for-it.md](microsoft-365-
 - **Odesílání pošty je vypnuté.** `Mail.Send` aplikace ve výchozím stavu
   nemá. Organizace ho zapíná vědomě, jako samostatné rozšíření oprávnění se
   souhlasem správce.
-- **Teams přijde ve druhé fázi**, pro čtení a koncepty.
+- **Teams jen ke čtení** (`microsoft_teams`, od 10. 12. 2026): týmy, kanály
+  a jejich zprávy s odpověďmi, chaty a jejich zprávy a přepisy schůzek.
+  Odeslat, upravit ani smazat zprávu agent nemůže a nahrávky nečte;
+  zprávu do Teams připraví a odešle ji uživatel.
+- **Zápis do seznamů SharePointu je vypnutý**, dokud Organizace nezapne
+  `write_sites`. Pak agent v existujícím seznamu přidá a změní položku na
+  webech, kam smí přihlášený uživatel. Mazat, zakládat seznamy, sdílet ani
+  měnit oprávnění nemůže, i když by to `Sites.ReadWrite.All` dovolilo:
+  LazurioPlatform tyto operace do Integrace vůbec nedá.
 
 **Dnes versus cíl.** Použití nastavení v Environmentech a „Přidat účet“ pro
 firemní aplikaci v LazurioPlatform i nastavení Microsoftu 365 v Dashboardu
@@ -86,9 +97,16 @@ nepřidávají.
 | Outlook pošta | `Mail.ReadWrite` | číst, třídit, přesouvat a **mazat** poštu, vytvářet koncepty; odeslat ne | `Mail.Send` |
 | Outlook kalendář | `Calendars.ReadWrite` | číst, zakládat, měnit a **rušit schůzky**; to odešle pozvánky a zrušení účastníkům | — |
 | OneDrive a knihovny SharePointu | `Files.ReadWrite.All` | číst, nahrávat, měnit a **mazat** soubory, vytvářet **odkazy ke sdílení** a zvát lidi | — |
-| SharePoint weby | `Sites.Read.All` | najít weby, jejich knihovny a seznamy | `Sites.ReadWrite.All`; delegované `Sites.Selected` |
-| Teams chaty (fáze 2) | `Chat.ReadWrite` | | `ChatMessage.Send` |
-| Teams kanály (fáze 2) | `Channel.ReadBasic.All`, `ChannelMessage.Read.All` | | `ChannelMessage.Send` |
+| SharePoint weby | `Sites.Read.All`; se `write_sites` místo něj `Sites.ReadWrite.All` | najít weby, jejich knihovny a seznamy; se `write_sites` přidat a změnit položku existujícího seznamu | delegované `Sites.Selected` |
+| Teams týmy a kanály | `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` (vždy souhlas správce) | číst týmy, kanály a jejich zprávy s odpověďmi | `ChannelMessage.Send` |
+| Teams chaty | `Chat.Read` | číst chaty a jejich zprávy | `ChatMessage.Send` |
+| Teams schůzky | `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` (vždy souhlas správce) | najít schůzku podle odkazu z pozvánky a číst její přepis | — |
+
+Přepis existuje jen tam, kde politika schůzek tenantu přepis dovoluje a na
+schůzce běžel. Čte ho organizátor i pozvaný účastník. Tenant může přístup
+k přepisům přes Graph vypnout (`GraphAccessToTranscriptsDisabled`) a bez
+atribuce mluvčích vrací výchozí formát přepisu `403
+SpeakerAttributionNotAllowed`.
 
 Co agent přečte, odchází jako součást práce k poskytovateli AI modelu, se
 kterým Environment pracuje. Zápisy a mazání drží procesní pravidlo Příprava a
@@ -128,8 +146,13 @@ V `https://entra.microsoft.com` ve vlastním prohlížeči:
 3. **API permissions → Add a permission → Microsoft Graph → Delegated
    permissions:** `openid`, `profile`, `email`, `offline_access`,
    `User.Read`, `Mail.ReadWrite`, `Calendars.ReadWrite`,
-   `Files.ReadWrite.All`, `Sites.Read.All`. Pak **Grant admin consent for
-   <tenant>**.
+   `Files.ReadWrite.All`, `Sites.Read.All`. Podle zapnutých částí
+   a přepínačů navíc: `Mail.Send` (`send_mail`), `Sites.ReadWrite.All`
+   (`write_sites`) a pro Teams `Team.ReadBasic.All`,
+   `Channel.ReadBasic.All`, `ChannelMessage.Read.All`, `Chat.Read`,
+   `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All`. Pak **Grant
+   admin consent for <tenant>**, vždy na celý seznam najednou: nový souhlas
+   za organizaci může zrušit oprávnění udělená dřív.
 4. **Certificates & secrets:** nic nepřidávat.
 5. **Overview:** zkopírovat *Application (client) ID* a *Directory (tenant)
    ID* a předat je agentovi. Nejsou tajné.
@@ -147,6 +170,9 @@ APP=$(az ad app create \
   --public-client-redirect-uris 'http://localhost/api/oauth/callback' '<adresa Launchpadu 1>/api/integrations/oauth/callback' \
   --query appId -o tsv)
 GRAPH=00000003-0000-0000-c000-000000000000
+# Podle zapnutých částí doplň Mail.Send, Sites.ReadWrite.All a pro Teams
+# Team.ReadBasic.All Channel.ReadBasic.All ChannelMessage.Read.All Chat.Read
+# OnlineMeetings.Read OnlineMeetingTranscript.Read.All.
 for SCOPE in openid profile email offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Files.ReadWrite.All Sites.Read.All; do
   ID=$(az ad sp show --id "$GRAPH" --query "oauth2PermissionScopes[?value=='$SCOPE'].id | [0]" -o tsv)
   az ad app permission add --id "$APP" --api "$GRAPH" --api-permissions "$ID=Scope"
@@ -176,8 +202,9 @@ Administratory to podle Microsoftu neomezuje.
 Agent zkontroluje, že id jsou GUID, a od správce si vyžádá výstup kontroly
 (admin center *Authentication*, *API permissions* se stavem *Granted*, nebo
 výstup posledních příkazů Cloud Shellu): `AzureADMyOrg`, přesně zadané adresy,
-žádná platforma *Web*, nula tajných klíčů a certifikátů, souhlas pro všech
-devět oprávnění. Skutečný důkaz je až první připojení (V1 až V3).
+žádná platforma *Web*, nula tajných klíčů a certifikátů, souhlas pro všechna
+oprávnění z kroku 1 (základních devět a ta, která přidávají zapnuté části
+a přepínače). Skutečný důkaz je až první připojení (V1 až V3).
 
 ### 5. Poslední možnost: `az` v Environmentu
 
@@ -202,7 +229,10 @@ příkazy jako v kroku 2 v Environmentu po
 
 Po vydání čtenářů agent navrhne PR do kořenového repozitáře Organizace
 s `settings.integrations.microsoft365` (`tenant_id`, `client_id`, `apps`,
-`callbacks`) a PR mergne uživatel, který na to má práva na GitHubu.
+`callbacks`, případně `send_mail` a `write_sites`) a PR mergne uživatel,
+který na to má práva na GitHubu. Teams a přepínače se zapínají až po
+vydání LazurioPlatform, které je zná, a po souhlasu správce s novými
+oprávněními; zapnuté dřív by přihlášení skončilo chybou `AADSTS65001`.
 Schválení v Dashboardu přijde s jeho editorem. `callbacks` obsahuje přesně
 zaregistrované adresy Launchpadů, bez `localhost`.
 
