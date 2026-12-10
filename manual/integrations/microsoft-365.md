@@ -72,9 +72,11 @@ Stránku pro IT oddělení firmy drží [microsoft-365-for-it.md](microsoft-365-
   zprávu do Teams připraví a odešle ji uživatel.
 - **Zápis do seznamů SharePointu je vypnutý**, dokud Organizace nezapne
   `write_sites`. Pak agent v existujícím seznamu přidá a změní položku na
-  webech, kam smí přihlášený uživatel. Mazat, zakládat seznamy, sdílet ani
-  měnit oprávnění nemůže, i když by to `Sites.ReadWrite.All` dovolilo:
-  LazurioPlatform tyto operace do Integrace vůbec nedá.
+  webech, kam smí přihlášený uživatel. Položku seznamu smazat, založit
+  seznam ani změnit jeho sloupce, sdílení či oprávnění nemůže, i když by to
+  `Sites.ReadWrite.All` dovolilo: LazurioPlatform tyto operace do Integrace
+  vůbec nedá, ani cestou webů, ani cestou knihoven a sdílených souborů.
+  Soubory v knihovnách dál mění a maže podle `Files.ReadWrite.All`.
 
 **Dnes versus cíl.** Použití nastavení v Environmentech a „Přidat účet“ pro
 firemní aplikaci v LazurioPlatform i nastavení Microsoftu 365 v Dashboardu
@@ -103,7 +105,8 @@ nepřidávají.
 | Teams schůzky | `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` (vždy souhlas správce) | najít schůzku podle odkazu z pozvánky a číst její přepis | — |
 
 Přepis existuje jen tam, kde politika schůzek tenantu přepis dovoluje a na
-schůzce běžel. Čte ho organizátor i pozvaný účastník. Tenant může přístup
+schůzce běžel. Podle dokumentace Microsoftu ho čte organizátor i pozvaný
+účastník; na skutečném tenantu to zatím ověřené není. Tenant může přístup
 k přepisům přes Graph vypnout (`GraphAccessToTranscriptsDisabled`) a bez
 atribuce mluvčích vrací výchozí formát přepisu `403
 SpeakerAttributionNotAllowed`.

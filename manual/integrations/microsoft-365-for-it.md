@@ -29,7 +29,7 @@ smí ten uživatel sám. Správcovské role uživatele k tomu nic nepřidávají
 | `Calendars.ReadWrite` | číst, zakládat, měnit a rušit schůzky; účastníkům tím odcházejí pozvánky a zrušení |
 | `Files.ReadWrite.All` | číst, nahrávat, měnit a mazat soubory v OneDrivu a knihovnách SharePointu, vytvářet odkazy ke sdílení a zvát lidi |
 | `Sites.Read.All` | najít weby SharePointu, jejich knihovny a seznamy |
-| `Sites.ReadWrite.All` (jen když Organizace zapne zápis do seznamů, místo `Sites.Read.All`) | přidat a změnit položku existujícího seznamu SharePointu; mazat, zakládat seznamy, sdílet ani měnit oprávnění agent nemůže, protože tyto operace Lazurio do Integrace nedává |
+| `Sites.ReadWrite.All` (jen když Organizace zapne zápis do seznamů, místo `Sites.Read.All`) | přidat a změnit položku existujícího seznamu SharePointu; položku seznamu smazat, založit seznam ani změnit jeho sloupce, sdílení či oprávnění agent nemůže, protože tyto operace Lazurio do Integrace nedává (soubory v knihovnách dál podle `Files.ReadWrite.All`) |
 | `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` (jen s Teams) | číst týmy, kanály a jejich zprávy s odpověďmi |
 | `Chat.Read` (jen s Teams) | číst chaty a jejich zprávy |
 | `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` (jen s Teams) | najít schůzku podle odkazu z pozvánky a číst její přepis |
