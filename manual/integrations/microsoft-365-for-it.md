@@ -26,9 +26,10 @@ smí ten uživatel sám. Správcovské role uživatele k tomu nic nepřidávají
 | Oprávnění | Co dovoluje |
 | --- | --- |
 | `Mail.ReadWrite` | číst, třídit, přesouvat a mazat poštu, připravovat koncepty |
+| `Mail.Send` (jen když Organizace zapne odesílání pošty) | odeslat jen koncept, který už leží ve vlastní schránce přihlášeného uživatele (jiné odesílací operace Lazurio do Integrace nedává); že odchází text schválený uživatelem, drží pravidla práce agentů |
 | `Calendars.ReadWrite` | číst, zakládat, měnit a rušit schůzky; účastníkům tím odcházejí pozvánky a zrušení |
 | `Files.ReadWrite.All` | číst, nahrávat, měnit a mazat soubory v OneDrivu a knihovnách SharePointu, vytvářet odkazy ke sdílení a zvát lidi |
-| `Sites.Read.All` | najít weby SharePointu, jejich knihovny a seznamy |
+| `Sites.Read.All` (bez zápisu do seznamů) | najít weby SharePointu, jejich knihovny a seznamy |
 | `Sites.ReadWrite.All` (jen když Organizace zapne zápis do seznamů, místo `Sites.Read.All`) | přidat a změnit položku existujícího seznamu SharePointu; položku seznamu smazat, založit seznam ani změnit jeho sloupce, sdílení či oprávnění agent nemůže, protože tyto operace Lazurio do Integrace nedává (soubory v knihovnách dál podle `Files.ReadWrite.All`) |
 | `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Read.All` (jen s Teams) | číst týmy, kanály a jejich zprávy s odpověďmi |
 | `Chat.Read` (jen s Teams) | číst chaty a jejich zprávy |
@@ -37,7 +38,8 @@ smí ten uživatel sám. Správcovské role uživatele k tomu nic nepřidávají
 
 Co aplikace nemá:
 
-- `Mail.Send`: agenti nemohou odeslat e-mail, jen připravit koncept;
+- `Mail.Send`, dokud Organizace nezapne odesílání pošty: do té doby agenti
+  e-mail neodešlou, jen připraví koncept;
 - žádná aplikační oprávnění ani přístup k adresáři, uživatelům, skupinám
   nebo nastavení tenantu;
 - odesílání, úpravy a mazání zpráv v Teams ani nahrávky schůzek: zprávu do

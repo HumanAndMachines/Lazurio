@@ -63,9 +63,11 @@ Stránku pro IT oddělení firmy drží [microsoft-365-for-it.md](microsoft-365-
   stejně jako u Composia. Firemní aplikace se nabízí na každém druhu
   Environmentu; na týmovém Environmentu připojený účet používají všichni jeho
   agenti.
-- **Odesílání pošty je vypnuté.** `Mail.Send` aplikace ve výchozím stavu
-  nemá. Organizace ho zapíná vědomě, jako samostatné rozšíření oprávnění se
-  souhlasem správce.
+- **Odesílání pošty je vypnuté**, dokud Organizace nezapne `send_mail`.
+  `Mail.Send` aplikace ve výchozím stavu nemá. Organizace ho zapíná vědomě,
+  jako samostatné rozšíření oprávnění se souhlasem správce. Pak agent odešle
+  jen existující koncept ze schránky přihlášeného uživatele, který uživatel
+  schválil.
 - **Teams jen ke čtení** (`microsoft_teams`, od 10. 12. 2026): týmy, kanály
   a jejich zprávy s odpověďmi, chaty a jejich zprávy a přepisy schůzek.
   Odeslat, upravit ani smazat zprávu agent nemůže a nahrávky nečte;
@@ -96,7 +98,7 @@ nepřidávají.
 | Aplikace | Oprávnění | Co tím agent smí | Volitelně později |
 | --- | --- | --- | --- |
 | přihlášení | `openid`, `profile`, `email`, `offline_access`, `User.Read` | přečíst vlastní profil, obnovovat přihlášení | — |
-| Outlook pošta | `Mail.ReadWrite` | číst, třídit, přesouvat a **mazat** poštu, vytvářet koncepty; odeslat ne | `Mail.Send` |
+| Outlook pošta | `Mail.ReadWrite`; se `send_mail` navíc `Mail.Send` | číst, třídit, přesouvat a **mazat** poštu, vytvářet koncepty; odeslat jen se `send_mail`, a to jen existující koncept z vlastní schránky | — |
 | Outlook kalendář | `Calendars.ReadWrite` | číst, zakládat, měnit a **rušit schůzky**; to odešle pozvánky a zrušení účastníkům | — |
 | OneDrive a knihovny SharePointu | `Files.ReadWrite.All` | číst, nahrávat, měnit a **mazat** soubory, vytvářet **odkazy ke sdílení** a zvát lidi | — |
 | SharePoint weby | `Sites.Read.All`; se `write_sites` místo něj `Sites.ReadWrite.All` | najít weby, jejich knihovny a seznamy; se `write_sites` přidat a změnit položku existujícího seznamu | delegované `Sites.Selected` |
@@ -149,13 +151,15 @@ V `https://entra.microsoft.com` ve vlastním prohlížeči:
 3. **API permissions → Add a permission → Microsoft Graph → Delegated
    permissions:** `openid`, `profile`, `email`, `offline_access`,
    `User.Read`, `Mail.ReadWrite`, `Calendars.ReadWrite`,
-   `Files.ReadWrite.All`, `Sites.Read.All`. Podle zapnutých částí
-   a přepínačů navíc: `Mail.Send` (`send_mail`), `Sites.ReadWrite.All`
-   (`write_sites`) a pro Teams `Team.ReadBasic.All`,
-   `Channel.ReadBasic.All`, `ChannelMessage.Read.All`, `Chat.Read`,
-   `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All`. Pak **Grant
-   admin consent for <tenant>**, vždy na celý seznam najednou: nový souhlas
-   za organizaci může zrušit oprávnění udělená dřív.
+   `Files.ReadWrite.All` a pro weby SharePointu `Sites.Read.All`, nebo
+   **místo něj** `Sites.ReadWrite.All`, když Organizace zapne `write_sites`.
+   Podle zapnutých částí a přepínačů navíc `Mail.Send` (`send_mail`) a pro
+   Teams `Team.ReadBasic.All`, `Channel.ReadBasic.All`,
+   `ChannelMessage.Read.All`, `Chat.Read`, `OnlineMeetings.Read`,
+   `OnlineMeetingTranscript.Read.All`. Při zapnutí `write_sites` na
+   existující aplikaci `Sites.Read.All` odeber. Pak **Grant admin consent
+   for <tenant>**, vždy na celý seznam najednou: nový souhlas za organizaci
+   může zrušit oprávnění udělená dřív.
 4. **Certificates & secrets:** nic nepřidávat.
 5. **Overview:** zkopírovat *Application (client) ID* a *Directory (tenant)
    ID* a předat je agentovi. Nejsou tajné.
@@ -173,10 +177,14 @@ APP=$(az ad app create \
   --public-client-redirect-uris 'http://localhost/api/oauth/callback' '<adresa Launchpadu 1>/api/integrations/oauth/callback' \
   --query appId -o tsv)
 GRAPH=00000003-0000-0000-c000-000000000000
-# Podle zapnutých částí doplň Mail.Send, Sites.ReadWrite.All a pro Teams
-# Team.ReadBasic.All Channel.ReadBasic.All ChannelMessage.Read.All Chat.Read
-# OnlineMeetings.Read OnlineMeetingTranscript.Read.All.
-for SCOPE in openid profile email offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Files.ReadWrite.All Sites.Read.All; do
+# Weby: Sites.Read.All, se write_sites místo něj Sites.ReadWrite.All.
+SITES=Sites.Read.All
+# Podle zapnutých částí a přepínačů doplň do EXTRA: Mail.Send (send_mail)
+# a pro Teams Team.ReadBasic.All Channel.ReadBasic.All
+# ChannelMessage.Read.All Chat.Read OnlineMeetings.Read
+# OnlineMeetingTranscript.Read.All.
+EXTRA=''
+for SCOPE in openid profile email offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Files.ReadWrite.All $SITES $EXTRA; do
   ID=$(az ad sp show --id "$GRAPH" --query "oauth2PermissionScopes[?value=='$SCOPE'].id | [0]" -o tsv)
   az ad app permission add --id "$APP" --api "$GRAPH" --api-permissions "$ID=Scope"
 done
