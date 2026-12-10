@@ -1,7 +1,7 @@
 {
   "source_repository": "Lazurio/LazurioPlatform",
   "source_pull_request": "https://github.com/Lazurio/LazurioPlatform/pull/1572",
-  "source_commit": "282a885a13afe0feb1f9f963d0e7a7c0cecb2068",
+  "source_commit": "b585c48e62f56f82ccf1f04e85d3e9b4a6dbc3b8",
   "source_path": "src/organizations/lazurio.organization.v1.schema.json",
   "source_license": "Elastic-2.0",
   "source_sha256": "e66f9495d0fef42d7c68c54a7becbd5199d41de72e96a44fcc0cff3683496130",
