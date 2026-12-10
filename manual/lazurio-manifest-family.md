@@ -251,7 +251,8 @@ not secrets; the runbook is
   can never be declared here.
 - `tenant_id` and `client_id` are lowercase GUIDs, as the Azure CLI prints them.
 - `apps` is a non-empty set of the parts the company app offers: `outlook`
-  (mail and calendar), `one_drive`, `share_point`. Teams joins in phase 2. A
+  (mail and calendar), `one_drive`, `share_point`, `microsoft_teams` (reading
+  only, since 2026-12-10). A
   user connects an account once and gets every enabled part as one
   Integration; `apps` selects the parts and so the delegated scopes, which
   live in LazurioPlatform, not in the setting.
@@ -264,7 +265,12 @@ not secrets; the runbook is
   localhost fallback takes one. It may be empty. Executor's
   `http://localhost/api/oauth/callback`, the Environment browser fallback, is
   always registered and never listed.
-- Core reports each of the four fields as its own key in `effective[]`
+- Two optional booleans, absent meaning off: `send_mail` (agents send a mail
+  draft the person approved; `Mail.Send`) and `write_sites` (agents add and
+  change the items of existing SharePoint lists; `Sites.ReadWrite.All` in
+  place of `Sites.Read.All`). Write them only once the Environments run a
+  LazurioPlatform release that knows them (readers first).
+- Core reports each of the fields as its own key in `effective[]`
   (`integrations.microsoft365.tenant_id` and so on); consumers apply them
   together. A well-typed value of the wrong form (pattern, unknown app, empty
   `apps`, duplicate) is `settings_value_invalid`.

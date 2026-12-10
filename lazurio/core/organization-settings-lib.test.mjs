@@ -20,6 +20,7 @@ const microsoftKeys = [
   "integrations.microsoft365.apps",
   "integrations.microsoft365.callbacks",
   "integrations.microsoft365.send_mail",
+  "integrations.microsoft365.write_sites",
 ];
 const ungovernedMicrosoft = microsoftKeys.map((key) => ({ key, governed: false, value: null }));
 const ungovernedTabs = { key: "workspace.tabs", governed: false, value: null };
@@ -54,7 +55,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       "tools",
     ]);
     expect(ORGANIZATION_SETTINGS_DASHBOARD_KEYS).toEqual(["access_requests.enabled"]);
-    expect(MICROSOFT365_APPS).toEqual(["outlook", "one_drive", "share_point"]);
+    expect(MICROSOFT365_APPS).toEqual(["outlook", "one_drive", "share_point", "microsoft_teams"]);
     expect(Object.isFrozen(ORGANIZATION_SETTINGS_KEYS)).toBe(true);
     expect(Object.isFrozen(ORGANIZATION_SETTINGS_DASHBOARD_KEYS)).toBe(true);
   });
@@ -242,6 +243,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
         { key: "integrations.microsoft365.apps", governed: true, value: ["outlook", "one_drive", "share_point"] },
         { key: "integrations.microsoft365.callbacks", governed: true, value: [callback] },
         { key: "integrations.microsoft365.send_mail", governed: false, value: null },
+        { key: "integrations.microsoft365.write_sites", governed: false, value: null },
         { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools,
       ],
       issues: [],
@@ -252,6 +254,17 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
     expect(settingsOf(manifest(minimal))).toMatchObject({ status: "valid", values: minimal });
     const full = { integrations: { microsoft365: { ...microsoft365, callbacks: manyCallbacks(255) } } };
     expect(settingsOf(manifest(full))).toMatchObject({ status: "valid", values: full });
+    // Teams, read only, and writing SharePoint lists' items (LazurioPlatform
+    // F42 addendum of 2026-12-10).
+    const teams = {
+      integrations: { microsoft365: { ...microsoft365, apps: [...microsoft365.apps, "microsoft_teams"], write_sites: true } },
+    };
+    expect(settingsOf(manifest(teams))).toMatchObject({ status: "valid", values: teams });
+    expect(settingsOf(manifest(teams)).effective).toContainEqual({
+      key: "integrations.microsoft365.write_sites",
+      governed: true,
+      value: true,
+    });
   });
 
   test("Microsoft 365 values are checked exactly and reported with JSON Pointers", () => {
@@ -265,7 +278,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       [{ ...microsoft365, apps: [] }, [issue("settings_value_invalid", `${base}/apps`)]],
       [{ ...microsoft365, apps: "outlook" }, [issue("settings_type_invalid", `${base}/apps`)]],
       [{ ...microsoft365, apps: ["outlook", "gmail"] }, [issue("settings_value_invalid", `${base}/apps/1`)]],
-      [{ ...microsoft365, apps: ["outlook", "microsoft_teams"] }, [issue("settings_value_invalid", `${base}/apps/1`)]],
+      [{ ...microsoft365, write_sites: "yes" }, [issue("settings_type_invalid", `${base}/write_sites`)]],
       [{ ...microsoft365, apps: ["outlook", "outlook"] }, [issue("settings_value_invalid", `${base}/apps/1`)]],
       [{ ...microsoft365, apps: [null] }, [issue("settings_type_invalid", `${base}/apps/0`)]],
       [{ ...microsoft365, callbacks: [callback, callback] }, [issue("settings_value_invalid", `${base}/callbacks/1`)]],
@@ -343,6 +356,7 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
         { key: "integrations.microsoft365.apps", governed: true, value: ["outlook", "one_drive", "share_point"] },
         { key: "integrations.microsoft365.callbacks", governed: true, value: [callback] },
         { key: "integrations.microsoft365.send_mail", governed: false, value: null },
+        { key: "integrations.microsoft365.write_sites", governed: false, value: null },
         { key: "integrations.chatgpt_apps.allowed", governed: false, value: null }, ungovernedTabs, ungovernedTools,
       ],
       issues: [],
@@ -405,6 +419,10 @@ describe("Organization settings contract (decision 0194, DEV-6653 C1)", () => {
       { integrations: { microsoft365: { ...microsoft365, apps: [] } } },
       { integrations: { microsoft365: { ...microsoft365, apps: ["outlook", "outlook"] } } },
       { integrations: { microsoft365: { ...microsoft365, apps: ["microsoft_teams"] } } },
+      { integrations: { microsoft365: { ...microsoft365, write_sites: true } } },
+      { integrations: { microsoft365: { ...microsoft365, write_sites: false } } },
+      { integrations: { microsoft365: { ...microsoft365, write_sites: "yes" } } },
+      { integrations: { microsoft365: { ...microsoft365, apps: ["outlook", "planner"] } } },
       { integrations: { microsoft365: { ...microsoft365, callbacks: [callback, callback] } } },
       { integrations: { microsoft365: { ...microsoft365, callbacks: ["http://localhost"] } } },
       { integrations: { microsoft365: { ...microsoft365, callbacks: [`${callback}?x=1`] } } },

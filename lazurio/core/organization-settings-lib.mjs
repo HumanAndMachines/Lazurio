@@ -24,9 +24,10 @@ export const ORGANIZATION_SETTINGS_ISSUE_CODES = Object.freeze([
 /**
  * Microsoft 365 company app (decision 0162, addendum 2026-10-14): the parts
  * a connected account gets as one Integration (`outlook` is mail and
- * calendar). Teams joins in phase 2.
+ * calendar). Teams joined on 2026-12-10, reading only (LazurioPlatform, F42
+ * addendum of that day).
  */
-export const MICROSOFT365_APPS = Object.freeze(["outlook", "one_drive", "share_point"]);
+export const MICROSOFT365_APPS = Object.freeze(["outlook", "one_drive", "share_point", "microsoft_teams"]);
 
 // Lowercase GUID, the form the Azure CLI prints for tenant and client ids.
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -103,6 +104,10 @@ const SETTINGS_CONTRACT = objectNode({
         // Optional switch for agents sending mail the person approved
         // (LazurioPlatform, F42 addendum); absent and false are off.
         send_mail: booleanLeaf(),
+        // Optional switch for agents adding and changing the items of
+        // existing SharePoint lists (LazurioPlatform, F42 addendum of
+        // 2026-12-10); absent and false are off.
+        write_sites: booleanLeaf(),
       },
       ["tenant_id", "client_id", "apps", "callbacks"],
     ),
