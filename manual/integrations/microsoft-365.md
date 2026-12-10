@@ -66,8 +66,8 @@ Stránku pro IT oddělení firmy drží [microsoft-365-for-it.md](microsoft-365-
 - **Odesílání pošty je vypnuté**, dokud Organizace nezapne `send_mail`.
   `Mail.Send` aplikace ve výchozím stavu nemá. Organizace ho zapíná vědomě,
   jako samostatné rozšíření oprávnění se souhlasem správce. Pak agent odešle
-  jen existující koncept ze schránky přihlášeného uživatele, který uživatel
-  schválil.
+  jen koncept, který už leží ve schránce přihlášeného uživatele; že odchází
+  text schválený uživatelem, drží pravidlo Publikace.
 - **Teams jen ke čtení** (`microsoft_teams`, od 10. 12. 2026): týmy, kanály
   a jejich zprávy s odpověďmi, chaty a jejich zprávy a přepisy schůzek.
   Odeslat, upravit ani smazat zprávu agent nemůže a nahrávky nečte;
