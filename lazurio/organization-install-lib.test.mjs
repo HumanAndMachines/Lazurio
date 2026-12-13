@@ -2216,14 +2216,13 @@ function gen4SourceObservation() {
   };
 }
 
-async function gen4RemoteFixture() {
+async function gen4RemoteFixture({ canonical, modules } = cleanGen4Documents()) {
   const root = await mkdtemp(join(tmpdir(), "lazurio-organization-install-gen4-"));
   roots.push(root);
   await mkdir(join(root, "organizations"), { recursive: true });
   const source = join(root, "source");
   const remote = join(root, "remote.git");
   await initGitRepo(source, { remotePath: remote });
-  const { canonical, modules } = cleanGen4Documents();
   await writeFile(join(source, "lazurio.organization.json"), `${JSON.stringify(canonical, null, 2)}\n`);
   await writeFile(join(source, "modules.manifest.json"), `${JSON.stringify(modules, null, 2)}\n`);
   await runGit(["add", "--all"], { cwd: source });
@@ -2419,6 +2418,27 @@ test("bound recovery checks the observed repository before materialization", asy
   }
   expect(await readdir(join(fixture.root, "organizations"))).toEqual([]);
   expect(fixture.updates).toEqual([]);
+});
+
+test("bound recovery rejects either ID changing only in the downloaded GEN4 commit", async () => {
+  for (const field of ["organization_id", "repository_id"]) {
+    // The provider still serves the approved documents. Only Git sees the new main.
+    const downloaded = cleanGen4Documents();
+    if (field === "organization_id") downloaded.canonical.organization.forge_binding.organization_id = "777";
+    else downloaded.canonical.root_repository.repository_id = "777";
+    const fixture = await gen4RemoteFixture(downloaded);
+    const calls = [];
+    const { runGit, runPinnedChild, runUpdate } = fixture.deps;
+    const report = await installOrganization({
+      ...approvedRoot,
+      rootPath: fixture.root,
+      deps: { runGit, runPinnedChild, runUpdate, ...recoveryProvider(calls) },
+    });
+    expect(report, field).toMatchObject({ state: "blocked", target: { reason: "root_manifest_identity_mismatch" } });
+    expect(calls.some(({ args }) => args[1]?.includes("_GEN3"))).toBe(false);
+    expect(await readdir(join(fixture.root, "organizations"))).toEqual([]);
+    expect(fixture.updates).toEqual([]);
+  }
 });
 
 test("bound recovery rechecks GitHub before saving a clean checkout and on repeat", async () => {
