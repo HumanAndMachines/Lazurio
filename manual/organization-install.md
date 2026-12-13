@@ -4,6 +4,28 @@ Tento postup přidá do existujícího Lazurio Rootu už aktivní GitHub Organiz
 ke které má přihlášený uživatel read access. Je stejný pro veřejnou referenční,
 privátní klientskou i vlastní Organization; CLI nezná žádnou jmennou výjimku.
 
+## Obnova převedeného kořene
+
+Pro každou instalaci nebo obnovu převedené vazby v Core vezmi ze schváleného
+záznamu o převodu úplný název repozitáře a obě GitHub ID. Záznam musí být
+dostupný i po ztrátě původní složky. Hodnoty nezjišťuj až z právě nalezeného
+repozitáře. Tak by prošel i jiný repozitář stejného jména.
+
+```sh
+lazurio organization install <login> --root-repository <login>/<login>_GEN4 --organization-id <id-organizace> --repository-id <id-repozitare> --json
+```
+
+Zachovej příslušnou volbu `--role`. Všechny tři údaje platí jen pro toto
+volání. Core ověří Organizaci a jediný určený repozitář na GitHubu, zkontroluje
+kanonické manifesty a před uložením znovu ověří živou identitu. Nedostupnost,
+neshoda nebo stará projekce v převáděném kořeni obnovu zastaví. Existující
+složku s jiným originem příkaz nepřepne.
+
+Při chybě zastav obnovu. Neopakuj ji bez parametrů. Návrat vyžaduje schválený
+postup návratu, původní název a původní ID. Bez trojice parametrů zůstává
+běžné vyhledávání podle deklarace pro nepřevedené vazby a schválené čtecí
+výjimky. Následující krátký postup bez těchto parametrů platí jen pro ně.
+
 ## Krátký prompt pro novou Builder Mašinu
 
 Následující blok je user-facing vstup pro Codex nebo jiného Task Agenta. Před
@@ -199,8 +221,8 @@ má současně:
 
 1. instalovanou `Lazurio for GitHub` App s ověřeným repository scope;
 2. canonical root repo `<login>/<login>_GEN4` nebo `<login>/<login>_GEN3` na
-   `main` s validním Organization manifestem a immutable Forge bindingem. Když
-   existují oba, kořen je ten, který se ve svých dokumentech deklaruje
+   `main` s validním Organization manifestem a immutable Forge bindingem. Při běžném
+   vyhledávání bez explicitní vazby, pokud existují oba, kořen je ten, který se ve svých dokumentech deklaruje
    (`root_repository.locator` a `organization.forge_binding.locator`), při
    obou GEN4; přípona jména sama nerozhoduje (LZD-0041 G1);
 3. lokální mount vytvořený až konvergentním příkazem

@@ -2329,3 +2329,162 @@ test("N2: two folders for one Organization are never guessed between", async () 
   expect(report).toMatchObject({ state: "blocked", target: { reason: "organization_mount_ambiguous" } });
   expect(fixture.updates).toHaveLength(0);
 });
+
+const approvedRoot = {
+  githubLogin: login,
+  expectedOrganizationId: ids.organization,
+  expectedRootRepository: gen4FullName,
+  expectedRepositoryId: gen4RepositoryId,
+};
+
+function recoveryProvider(calls, overrides = {}) {
+  const provider = providerFixture({
+    calls, documents: scaffoldDocuments(), gen4: { documents: cleanGen4Documents() }, ...overrides,
+  });
+  return {
+    resolveGitHubCli: () => "/usr/bin/gh",
+    runGitHubCli(call) {
+      if (call.args[1] === `repositories/${gen4RepositoryId}`) {
+        calls.push(call);
+        return ok({ id: Number(gen4RepositoryId), full_name: gen4FullName, owner: { id: Number(ids.organization) } });
+      }
+      return provider(call);
+    },
+  };
+}
+
+test("bound recovery rejects incomplete or malformed expectations before contacting GitHub", () => {
+  const calls = [];
+  for (const change of [
+    { expectedOrganizationId: null }, { expectedRepositoryId: null }, { expectedRootRepository: null },
+    { expectedRepositoryId: ["1"] }, { expectedOrganizationId: ["1"] },
+    { expectedRepositoryId: "0" }, { expectedRepositoryId: "1.5" }, { expectedRepositoryId: "01" },
+    { expectedRootRepository: `Other/${login}_GEN4` }, { expectedRootRepository: `${login}/Other_GEN4` },
+    { expectedRootRepository: `${gen4FullName}/extra` },
+  ]) {
+    expect(() => observeOrganizationInstallSource({ ...approvedRoot, ...change, ...recoveryProvider(calls) })).toThrow(TypeError);
+  }
+  expect(calls).toEqual([]);
+});
+
+test("bound recovery checks both live IDs before reading documents, even for a self-consistent replacement", () => {
+  const calls = [];
+  const replacement = { id: "7777777", documents: cleanGen4Documents({ repositoryId: "7777777" }) };
+  const provider = recoveryProvider(calls, { gen4: replacement });
+  expect(observeOrganizationInstallSource({ ...approvedRoot, ...provider, expectedOrganizationId: "999" }))
+    .toMatchObject({ ok: false, code: "organization_identity_mismatch" });
+  expect(observeOrganizationInstallSource({ ...approvedRoot, ...provider }))
+    .toMatchObject({ ok: false, code: "root_repository_identity_mismatch" });
+  expect(calls.filter(({ args }) => args[0] === "api").map(({ args }) => args[1]))
+    .toEqual([`orgs/${login}`, `orgs/${login}`, `repos/${gen4FullName}`]);
+});
+
+test("bound recovery never consults GEN3 on an absent, unreadable or inconsistent GEN4 and preserves local work", async () => {
+  const fixture = await gen4RemoteFixture();
+  const target = await cloneInto(fixture, `${login}_GEN3`, fakeHttpsRemote);
+  const draft = join(target, "draft.txt");
+  await writeFile(draft, "keep");
+  const { canonical, modules } = cleanGen4Documents();
+  const legacy = { company: projectLegacyOrganizationManifest(canonical, modules), modules, canonical: null };
+  for (const [options, reason] of [
+    [{ gen4: null }, "root_repository_unavailable"],
+    [{ gen4: { documents: scaffoldDocuments() } }, "root_manifest_identity_mismatch"],
+    [{ gen4: { documents: legacy } }, "root_manifest_identity_mismatch"],
+    [{ gen4: { documents: cleanGen4Documents({ repositoryId: "777" }) } }, "root_manifest_identity_mismatch"],
+    [{ failures: { [`${gen4FullName}/lazurio.organization.json`]: 503 } }, "github_transport_failed"],
+    [{ failures: { [`${gen4FullName}/lazurio.organization.json`]: 404 } }, "root_manifest_unavailable"],
+  ]) {
+    const calls = [];
+    const report = await installOrganization({
+      ...approvedRoot, rootPath: fixture.root,
+      deps: { ...recoveryProvider(calls, options), runGit: () => { throw new Error("unexpected local Git"); } },
+    });
+    expect(report).toMatchObject({ state: "blocked", target: { reason, path: `organizations/${login}_GEN4` } });
+    expect(calls.some(({ args }) => args[1]?.includes("_GEN3"))).toBe(false);
+  }
+  expect(await readFile(draft, "utf8")).toBe("keep");
+  expect((await runGit(["remote", "get-url", "origin"], { cwd: target })).stdout).toBe(fakeHttpsRemote);
+  expect(await readdir(join(fixture.root, "organizations"))).toEqual([`${login}_GEN3`]);
+});
+
+test("bound recovery checks the observed repository before materialization", async () => {
+  const fixture = await gen4RemoteFixture();
+  const source = gen4SourceObservation();
+  for (const change of [{ id: "777" }, { full_name: fullName }]) {
+    const report = await installOrganization({
+      ...approvedRoot, rootPath: fixture.root,
+      deps: { ...fixture.deps, observe: async () => ({ ...source, repository: { ...source.repository, ...change } }) },
+    });
+    expect(report).toMatchObject({ state: "blocked", target: { reason: "root_repository_identity_mismatch" } });
+  }
+  expect(await readdir(join(fixture.root, "organizations"))).toEqual([]);
+  expect(fixture.updates).toEqual([]);
+});
+
+test("bound recovery rechecks GitHub before saving a clean checkout and on repeat", async () => {
+  const fixture = await gen4RemoteFixture();
+  const calls = [];
+  const { runGit, runPinnedChild, runUpdate } = fixture.deps;
+  const provider = recoveryProvider(calls);
+  const deps = { runGit, runPinnedChild, runUpdate, ...provider };
+  const options = { ...approvedRoot, rootPath: fixture.root, deps };
+  const changed = await installOrganization({ ...options, deps: {
+    ...deps,
+    runGitHubCli: (call) => call.args[1] === `repositories/${gen4RepositoryId}`
+      ? ok({ id: 777, full_name: gen4FullName, owner: { id: Number(ids.organization) } })
+      : provider.runGitHubCli(call),
+  } });
+  expect(changed).toMatchObject({ state: "blocked", target: { reason: "provider_identity_changed" } });
+  expect(await readdir(join(fixture.root, "organizations"))).toEqual([]);
+  expect(fixture.updates).toEqual([]);
+  expect(await installOrganization(options)).toMatchObject({ state: "updated", organization: { repository_id: gen4RepositoryId } });
+  expect(await installOrganization(options)).toMatchObject({ state: "current" });
+  expect(calls.filter(({ args }) => args[1] === `repositories/${gen4RepositoryId}`)).toHaveLength(2);
+  expect(calls.some(({ args }) => args[1]?.includes("_GEN3"))).toBe(false);
+  expect(fixture.updates).toHaveLength(2);
+});
+
+test("bound recovery requires all three CLI options together and only for install", async () => {
+  const home = await mkdtemp(join(tmpdir(), "lazurio-install-binding-"));
+  roots.push(home);
+  const install = ["organization", "install", login];
+  const flags = ["--root-repository", gen4FullName, `--organization-id=${ids.organization}`, "--repository-id", gen4RepositoryId];
+  const run = (...args) => Bun.spawnSync([process.execPath, "lazurio/cli.mjs", ...args], {
+    cwd: join(import.meta.dirname, ".."), env: { HOME: home, PATH: home }, stdout: "pipe", stderr: "pipe",
+  });
+  const blocked = run(...install, ...flags, "--json");
+  expect(blocked.exitCode).toBe(1);
+  expect(JSON.parse(blocked.stdout.toString()).target).toMatchObject({
+    reason: "github_cli_unavailable", path: `organizations/${login}_GEN4`,
+  });
+  const help = run(...install, ...flags, "--role", "module-contributor", "--help");
+  expect(help.exitCode).toBe(0);
+  expect(help.stdout.toString()).toContain("--root-repository <owner/name> --organization-id <id> --repository-id <id>");
+  for (const args of [
+    [...install, ...flags.slice(2)], [...install, ...flags.slice(0, 3)],
+    [...install, ...flags.slice(0, 2), ...flags.slice(3)],
+    ["organization", "check", ".", ...flags], ["doctor", ...flags],
+  ]) {
+    const result = run(...args, "--help");
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr.toString()).toContain("patří společně");
+  }
+  expect(run(...install, ...flags, "--repository-id=1", "--help").exitCode).toBe(2);
+  const invalid = run(...install, ...flags.slice(0, -1), "0");
+  expect(invalid.exitCode).toBe(2);
+  expect(invalid.stderr.toString()).toContain("kladná ID");
+});
+
+test("bound recovery selects GEN3 only when explicitly requested, and Organization-only discovery still works", () => {
+  const calls = [];
+  const provider = recoveryProvider(calls);
+  const rollback = observeOrganizationInstallSource({
+    ...approvedRoot, ...provider, expectedRootRepository: fullName, expectedRepositoryId: ids.repository,
+  });
+  expect(rollback).toMatchObject({ ok: true, repository: { full_name: fullName } });
+  expect(calls.some(({ args }) => args[1]?.includes("_GEN4"))).toBe(false);
+  const discovered = observeOrganizationInstallSource({
+    githubLogin: login, expectedOrganizationId: ids.organization, ...recoveryProvider([], { gen4: null }),
+  });
+  expect(discovered).toMatchObject({ ok: true, repository: { full_name: fullName } });
+});
