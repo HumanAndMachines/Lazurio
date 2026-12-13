@@ -5,6 +5,31 @@ user has read access, into an existing Lazurio Root. It is the same for a public
 reference, a private client, and your own Organization; the CLI has no
 name-based exception.
 
+## Recovering a converted root
+
+For each Core installation or recovery of a converted binding, take the full
+repository name and both GitHub IDs from the approved migration record. Keep
+that record available independently of the original folder. Looking up the
+expected values in the repository being checked would also accept a replacement
+with the same name.
+
+```sh
+lazurio organization install <login> --root-repository <login>/<login>_GEN4 --organization-id <organization-id> --repository-id <repository-id> --json
+```
+
+Keep the applicable `--role` option. All three values apply to this invocation
+only. Core verifies the Organization and the single specified repository on
+GitHub, checks the canonical manifests and verifies the live identity again
+before saving. Recovery stops if the root is unavailable, the identity differs
+or the converted root still contains the legacy projection. The command leaves
+an existing folder with a different origin untouched.
+
+On failure, stop. Never retry without the options. A rollback requires the
+approved rollback procedure, the original name and the original IDs. Ordinary
+discovery by declaration remains available without the three options for
+unconverted bindings and approved read exceptions. The short procedure below
+is restricted to those cases.
+
 ## Short prompt for a new Builder Machine
 
 The following block is user-facing input for Codex or another Task Agent. Before
@@ -17,6 +42,10 @@ extends it.
 > Prepare this Machine for a Module Contributor's work in the GitHub
 > Organization `<github-organization>`. First, using read-only checks, verify
 > the platform, the current account, the Git state, and live permissions.
+> For a converted binding, skip the rest of this short prompt and follow
+> the converted root recovery procedure using the full repository name and
+> both IDs from the approved record. A read exception alone does not grant
+> write access.
 > Before this Machine is installed, the Organization Owner must install the
 > GitHub App **Lazurio for GitHub** for **All repositories** and complete the
 > one-time activation; as a Module Contributor, do not repeat their `admin:org`
@@ -220,7 +249,8 @@ Lazurio Organization has all of the following at once:
 1. the `Lazurio for GitHub` App installed with a verified repository scope;
 2. the canonical root repo `<login>/<login>_GEN4` or `<login>/<login>_GEN3` on
    `main` with a valid Organization manifest and an immutable Forge binding.
-   When both exist, the root is the one its own documents declare
+   During ordinary discovery without an explicit binding, when both exist,
+   the root is the one its own documents declare
    (`root_repository.locator` and `organization.forge_binding.locator`), GEN4
    when both do; the name suffix alone never decides (LZD-0041 G1);
 3. a local mount created only by the convergent command

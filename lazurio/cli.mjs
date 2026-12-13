@@ -66,6 +66,12 @@ import {
   updateLazurioQmdIndex,
 } from "./search-lib.mjs";
 
+const installBindingFlags = new Map([
+  ["--root-repository", "expectedRootRepository"],
+  ["--organization-id", "expectedOrganizationId"],
+  ["--repository-id", "expectedRepositoryId"],
+]);
+
 if (import.meta.main) {
   try {
     process.exitCode = await run(Bun.argv.slice(2));
@@ -158,6 +164,7 @@ async function run(argv) {
     const report = await installOrganization({
       rootPath: options.root,
       githubLogin: options.organizationLogin,
+      ...options.installBinding,
       role: roleOption?.role ?? null,
     });
     console.log(options.json
@@ -359,6 +366,7 @@ function parseArgs(argv) {
     migrateRoot: null,
     organizationCheckRoot: null,
     githubOrganizationId: null,
+    installBinding: {},
     organizationRole: null,
     apply: false,
     applyPresent: false,
@@ -463,6 +471,15 @@ function parseArgs(argv) {
       parsed.confirmReplaceAppId = requiredInlineValue(arg, "--confirm-replace");
       continue;
     }
+    const flag = arg.split("=", 1)[0];
+    const bindingKey = installBindingFlags.get(flag);
+    if (bindingKey) {
+      if (bindingKey in parsed.installBinding) throw new Error(`${flag} lze zadat jen jednou.`);
+      const value = arg === flag ? argv[++index] : requiredInlineValue(arg, flag);
+      if (!value || value.startsWith("-")) throw new Error(`${flag} vyžaduje hodnotu.`);
+      parsed.installBinding[bindingKey] = value;
+      continue;
+    }
     if (arg === "--github-id") {
       const value = argv[index + 1];
       if (!value || value.startsWith("-")) throw new Error("--github-id vyžaduje immutable GitHub Organization ID.");
@@ -557,6 +574,11 @@ function parseArgs(argv) {
       continue;
     }
     throw new Error(`Neznámý argument '${arg}'.`);
+  }
+  const bindingCount = Object.keys(parsed.installBinding).length;
+  if (bindingCount && (parsed.command !== "organization" || parsed.operands[0] !== "install"
+    || bindingCount !== installBindingFlags.size)) {
+    throw new Error("--root-repository, --organization-id a --repository-id patří společně pouze k příkazu `lazurio organization install`.");
   }
   if (parsed.command === "search") {
     if (parsed.status && parsed.update) {
@@ -850,6 +872,7 @@ function usage() {
     "  lazurio organization check <organization-root> [--json]",
     "    read-only: ověří Organization manifest (stav, schéma, settings) a vypíše platná nastavení; exit 1 = neplatný root (pro CI)",
     "  lazurio organization install <github-login> [--role module-contributor|module-maintainer] [--json]",
+    "    Při obnově převedeného kořene přidejte --root-repository <owner/name> --organization-id <id> --repository-id <id>.",
     "    bez --role: instalace Admina Organizace včetně restricted (jen pro Admina Organizace) slotů",
     "    --role module-contributor|module-maintainer: read-only GitHub readiness gate; restricted sloty zůstanou mimo scope bez provider operace",
     "    (builder a steward jsou zastaralé aliasy těchto hodnot)",

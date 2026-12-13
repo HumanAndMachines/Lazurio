@@ -76,6 +76,8 @@ export async function installOrganization({
   githubLogin,
   role = null,
   expectedOrganizationId = null,
+  expectedRootRepository = null,
+  expectedRepositoryId = null,
   platform = process.platform,
   environment = process.env,
   deps = {},
@@ -89,6 +91,7 @@ export async function installOrganization({
   const restrictedSlotPolicy = installRestrictedSlotPolicy(requestedRole);
   const scope = freeze({ role: requestedRole, restricted_slots: restrictedSlotPolicy });
   const expectedId = normalizeOptionalOrganizationId(expectedOrganizationId);
+  const binding = expectedRootBinding(locator, expectedId, expectedRootRepository, expectedRepositoryId);
   const absoluteRoot = resolve(rootPath);
   const observe = deps.observe ?? observeOrganizationInstallSource;
   const reobserve = deps.reobserve ?? observeOrganizationInstallIdentity;
@@ -104,7 +107,7 @@ export async function installOrganization({
       locator,
       role: requestedRole,
       scope,
-      root: rootOutcome("blocked", localRoot.code, provisionalOrganizationPath(locator), localRoot.message),
+      root: rootOutcome("blocked", localRoot.code, provisionalOrganizationPath(locator, binding?.name), localRoot.message),
     });
   }
 
@@ -112,12 +115,19 @@ export async function installOrganization({
     githubLogin: locator,
     role: requestedRole,
     expectedOrganizationId: expectedId,
+    expectedRootRepository,
+    expectedRepositoryId,
     platform,
     environment,
     resolveGitHubCli: deps.resolveGitHubCli,
     runGitHubCli: deps.runGitHubCli,
   });
-  if (!source.ok) return blockedReport({ rootPath: absoluteRoot, locator, role: requestedRole, scope, source });
+  if (!source.ok) {
+    return blockedReport({
+      rootPath: absoluteRoot, locator, role: requestedRole, scope, source,
+      root: binding && rootOutcome("blocked", source.code, provisionalOrganizationPath(locator, binding.name), source.message),
+    });
+  }
   if (requestedRole !== null && source.access?.status !== "ready") {
     return blockedReport({
       rootPath: absoluteRoot,
@@ -145,6 +155,14 @@ export async function installOrganization({
         provisionalOrganizationPath(source.organization.login, source.repository?.name),
         "GitHub Organization login už neodpovídá očekávané immutable identitě.",
       ),
+    });
+  }
+
+  if (binding && !matchesExpectedRepository(source.repository, binding)) {
+    return blockedReport({
+      rootPath: absoluteRoot, locator, role: requestedRole, scope, source,
+      root: rootOutcome("blocked", "root_repository_identity_mismatch", provisionalOrganizationPath(locator, binding.name),
+        "Repozitář neodpovídá očekávanému kořeni Organizace."),
     });
   }
 
@@ -212,6 +230,7 @@ export async function installOrganization({
     const verification = await verifyOrganizationRootCheckout({
       path: targetPath,
       source,
+      binding,
       run,
     });
     if (!verification.ok) {
@@ -253,7 +272,7 @@ export async function installOrganization({
       runPinnedChild,
       remoteEnvironment: safeGitRemoteEnv(platform),
       verifyStaged: async ({ path }) => {
-        const checkout = await verifyOrganizationRootCheckout({ path, source, run });
+        const checkout = await verifyOrganizationRootCheckout({ path, source, binding, run });
         if (!checkout.ok) return checkout;
         return reobserveSourceIdentity({
           source,
@@ -987,6 +1006,8 @@ export function observeOrganizationInstallSource({
   githubLogin,
   role = null,
   expectedOrganizationId = null,
+  expectedRootRepository = null,
+  expectedRepositoryId = null,
   platform = process.platform,
   environment = process.env,
   resolveGitHubCli = resolveGitHubCliExecutableOnPath,
@@ -996,6 +1017,7 @@ export function observeOrganizationInstallSource({
   const locator = normalizeGitHubLogin(githubLogin);
   const requestedRole = normalizeOptionalInstallRole(role);
   const expectedId = normalizeOptionalOrganizationId(expectedOrganizationId);
+  const binding = expectedRootBinding(locator, expectedId, expectedRootRepository, expectedRepositoryId);
   // Shared Team VM: the Organization bot through the broker is the only
   // identity; there is no personal login to verify and no human role.
   const brokered = brokeredInstallContext({ platform, organizationLogin: locator, brokeredIdentity });
@@ -1038,10 +1060,12 @@ export function observeOrganizationInstallSource({
     );
   }
 
-  const root = observeProviderRootRepository({ provider, organization });
+  const root = binding
+    ? observeBoundRootRepository({ provider, organization, binding })
+    : observeProviderRootRepository({ provider, organization });
   if (!root.ok) return root;
   const { repository, documents } = root;
-  const rootVerification = verifyOrganizationRootDocuments({ documents, organization, repository });
+  const rootVerification = verifyOrganizationRootDocuments({ documents, organization, repository, binding });
   if (!rootVerification.ok) return rootVerification;
   const hosted = installHostedWorkspace(environment, rootVerification.resource);
   if (!hosted.ok) return hosted;
@@ -1067,6 +1091,21 @@ export function observeOrganizationInstallSource({
     });
   }
   return freeze({ ok: true, organization, repository, documents, access, resource: rootVerification.resource });
+}
+
+// An explicit recovery uses the independently approved identity throughout.
+// Never enter discovery, even on a 404 or a redirect to another generation.
+function observeBoundRootRepository({ provider, organization, binding }) {
+  const response = provider.json(["api", `repos/${binding.fullName}`]);
+  if (!response.ok) return responseFailure(response, "root_repository_unavailable");
+  const repository = providerRepository(response.value, {
+    organization, repositoryName: binding.name, fullName: binding.fullName,
+  });
+  if (!matchesExpectedRepository(repository, binding)) {
+    return providerFailure("root_repository_identity_mismatch", "Repozitář neodpovídá očekávanému kořeni Organizace.");
+  }
+  const documents = readProviderRootDocuments({ provider, repository });
+  return documents.ok ? { ok: true, repository, documents } : documents;
 }
 
 // Probes `<login>_GEN4` and `<login>_GEN3` and picks the root by its own
@@ -1222,7 +1261,7 @@ export function observeOrganizationInstallIdentity({
   return { ok: true };
 }
 
-export async function verifyOrganizationRootCheckout({ path, source, run = runGit } = {}) {
+export async function verifyOrganizationRootCheckout({ path, source, binding, run = runGit } = {}) {
   const [root, branch, origin, head, status] = await Promise.all([
     run(["rev-parse", "--show-toplevel"], { cwd: path, timeoutMs: GIT_LOCAL_TIMEOUT_MS }),
     run(["branch", "--show-current"], { cwd: path, timeoutMs: GIT_LOCAL_TIMEOUT_MS }),
@@ -1265,6 +1304,7 @@ export async function verifyOrganizationRootCheckout({ path, source, run = runGi
     documents,
     organization: source.organization,
     repository: source.repository,
+    binding,
   });
 }
 
@@ -1428,7 +1468,7 @@ async function readLocalRootDocuments(path) {
   }
 }
 
-function verifyOrganizationRootDocuments({ documents, organization, repository }) {
+function verifyOrganizationRootDocuments({ documents, organization, repository, binding }) {
   const resolution = documents.resolution ?? resolveOrganizationRootDocuments({
     companyManifest: documents.company,
     modulesManifest: documents.modules,
@@ -1460,11 +1500,11 @@ function verifyOrganizationRootDocuments({ documents, organization, repository }
       repositoryId: repository.id,
       repositoryFullName: repository.full_name,
     });
-  const compatibleState = ORGANIZATION_ACTIVATABLE_MANIFEST_FORMATS.includes(resolution.state);
-  const resolverSupported = documents.resolution
-    ? compatibleState
-    : resolution.activation.status === "supported";
-  if (!resolverSupported || !bindingSupported) {
+  const compatibleState = binding?.generation === "GEN4"
+    ? resolution.state === "current"
+    : ORGANIZATION_ACTIVATABLE_MANIFEST_FORMATS.includes(resolution.state);
+  const resolverSupported = documents.resolution !== undefined || resolution.activation.status === "supported";
+  if (!compatibleState || !resolverSupported || !bindingSupported) {
     return providerFailure(
       "root_manifest_identity_mismatch",
       "Organization root manifesty neodpovídají immutable GitHub Organization a repository identitě.",
@@ -1640,10 +1680,28 @@ function normalizeGitHubLogin(value) {
   return login;
 }
 
+function expectedRootBinding(login, organizationId, fullName, repositoryId) {
+  // Organization-only callers predate bound recovery and still use discovery.
+  if (fullName === null && repositoryId === null) return null;
+  const [owner, name, extra] = typeof fullName === "string" ? fullName.split("/") : [];
+  const parsed = parseOrganizationRootRepositoryName(name);
+  if (!organizationId || !parsed || extra !== undefined || owner.toLowerCase() !== login.toLowerCase()
+    || parsed.login.toLowerCase() !== login.toLowerCase()
+    || (typeof repositoryId !== "string" && !Number.isSafeInteger(repositoryId))
+    || !/^[1-9][0-9]{0,19}$/u.test(String(repositoryId))) {
+    throw new TypeError("Obnova vyžaduje úplný název kořene Organizace a kladná ID Organizace a repozitáře.");
+  }
+  return { fullName, name, generation: parsed.generation, id: String(repositoryId) };
+}
+
+function matchesExpectedRepository(repository, binding) {
+  return repository?.id === binding.id && repository.full_name === binding.fullName && repository.name === binding.name;
+}
+
 function normalizeOptionalOrganizationId(value) {
   if (value === null || value === undefined) return null;
   const id = String(value).trim();
-  if (!/^[1-9][0-9]{0,19}$/u.test(id)) {
+  if ((typeof value !== "string" && !Number.isSafeInteger(value)) || !/^[1-9][0-9]{0,19}$/u.test(id)) {
     throw new TypeError("Organization install expected immutable GitHub Organization ID must be positive.");
   }
   return id;
