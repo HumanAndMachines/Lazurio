@@ -451,16 +451,21 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
 ## Launchpad a aplikace
 
 - Launchpad ani aplikaci neotevírej automaticky při zahájení chatu.
-  Vestavěný browser použij, jen když úkol vyžaduje práci v UI nebo vizuální
-  ověření.
+  Když máš uživateli jen ukázat odkaz, otevři mu ověřenou adresu v panelu
+  jeho aplikace, pokud to umí, jinak mu ji pošli. Do Lazuria se přihlašuje
+  uživatel jen ve vlastním prohlížeči.
+- Pro práci na webu a vizuální ověření používej prohlížeč Prostředí, kam
+  úkol patří. V T3 Code dej přednost nástrojům `preview_*` nad stejnou
+  kartou. Jinde se řiď pokyny daného Prostředí. Pokud rozhraní chybí,
+  popiš omezení a práci na stránce zastav. Neinstaluj ani nepřipojuj
+  náhradní nástroj v Prostředí ani na počítači uživatele.
 - Potřebuje-li úkol Launchpad, spusť podle scope právě jeden příkaz:
   `lazurio launchpad serve --organization <přesný company.slug>`,
   `lazurio launchpad serve --personalspace`, nebo při nejasném či
   cross-organization scope `lazurio launchpad serve`. Vypsané
-  `LAZURIO_LAUNCHPAD_URL=…` otevři jen ve vestavěném browseru; port ani route
+  `LAZURIO_LAUNCHPAD_URL=…` ukaž uživateli podle pokynu výše. Port ani cestu
   nedopočítávej. Při `LAZURIO_SERVER_STATE_PERMISSION_REQUIRED` si vyžádej
-  scoped zápis do uvedené cesty a tentýž příkaz zopakuj. Chybí-li vestavěný
-  browser, řekni to a pokračuj bez něj.
+  scoped zápis do uvedené cesty a tentýž příkaz zopakuj.
 - „Web Lazuria“ je Modul `website-lazurio` Organizace `HumanAndMachine-ai`,
   ne Launchpad: ověř ho `lazurio module status
   HumanAndMachine-ai/website-lazurio --json`, spusť `lazurio module start
@@ -507,10 +512,11 @@ když pořád není jasno, zeptej se uživatele nástrojem na otázky.
   nebo zastaralý postup opravíš PR na standard, ne poznámkou v chatu.
 - **Figma:** kanonický design Lazuria je jen
   <https://www.figma.com/design/o14eNlc08MDmwnrtoeb91M/Lazurio>; paralelní
-  soubor bez pokynu nezakládáš. Ve Figmě pracuješ výhradně přes vestavěný
-  Browser Use v přihlášené relaci uživatele, nikdy přes Figma MCP, který je
-  placený. Když Browser Use nebo relace chybí, zastavíš a požádáš uživatele
-  o nápravu.
+  soubor bez pokynu nezakládáš. Ve Figmě pracuj jen v povolené přihlášené
+  relaci uživatele v prohlížeči Prostředí. Nikdy nepoužívej Figma MCP.
+  Přihlášení v prohlížeči sdílí celé Prostředí. Když relace chybí nebo
+  stránka žádá přihlášení, 2FA či CAPTCHA, zastav se a požádej uživatele,
+  ať pokračuje sám ve stejné kartě. Přihlášení nedává souhlas k zápisu.
 
 ## Organizace a Moduly
 
