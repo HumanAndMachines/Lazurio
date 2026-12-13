@@ -12,7 +12,7 @@ dostupný i po ztrátě původní složky. Hodnoty nezjišťuj až z právě nal
 repozitáře. Tak by prošel i jiný repozitář stejného jména.
 
 ```sh
-lazurio organization install <login> --root-repository <login>/<login>_GEN4 --organization-id <id-organizace> --repository-id <id-repozitare> --json
+lazurio organization install <login> --root-repository <login>/<login>_GEN4 --organization-id <organization-id> --repository-id <repository-id> --json
 ```
 
 Zachovej příslušnou volbu `--role`. Všechny tři údaje platí jen pro toto
@@ -36,7 +36,11 @@ tohoto runbooku; krátký prompt jej nenahrazuje ani nerozšiřuje.
 <!-- lazurio-guide:organization-install-short:start -->
 > Připrav tuto Mašinu pro práci Přispěvatele modulu v GitHub Organization
 > `<github-organization>`. Nejdřív pouze čtením ověř platformu, aktuální účet,
-> Git stav a živá oprávnění. Vlastník Organizace musí ještě před instalací této
+> Git stav a živá oprávnění. Pro převedenou vazbu použij místo dalších kroků
+> tohoto krátkého návodu postup obnovy převedeného kořene s úplným názvem
+> repozitáře a oběma ID ze schváleného záznamu. Čtecí výjimka sama o sobě
+> neopravňuje k zápisu.
+> Vlastník Organizace musí ještě před instalací této
 > Mašiny nainstalovat GitHub App **Lazurio for GitHub** pro **All repositories**
 > a dokončit jednorázovou aktivaci; jako Přispěvatel modulu jeho `admin:org`
 > kontrolu neopakuj ani z její nedostupnosti neodvozuj stav App.
