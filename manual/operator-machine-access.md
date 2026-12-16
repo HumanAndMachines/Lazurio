@@ -46,9 +46,9 @@ odvozuje z `owner` a `operator`, ne z Headscale usera ani ze jména.
      Prostředí jeho Teamů v téže Organizaci (0224 bod 2b; druhé `ssh` spuštěné
      v Pracovním Prostředí jeho klíčem) a servisní vstup z Pracovního
      Prostředí Admina Organizace do všech ostatních Prostředí jeho Organizace
-     (0202, 0224 bod 2c). Ke službám servisní Mašiny svého serveru (AI pool a
-     další) jdou Prostředí po vnitřní síti serveru podle povolení v Deployment
-     Repu, ne grantem Headscale (0209); SSH ani jiný port z toho neplyne.
+     (0202, 0224 bod 2c). K interním službám přistupují Prostředí po vnitřní síti
+     podle Deployment Repa Organizace. Toto povolení služby v síti hostu
+     samo o sobě nedává přístup přes SSH ani k jiným portům.
      Druhou výjimkou jsou stanoviště Organizace LazurioDevelopment (0217).
      Stanoviště je Pracovní Prostředí jednoho člověka a propojení do
      Organizací, ve kterých pracuje, drží jako jeho klient, stejně jako jeho
@@ -197,15 +197,10 @@ a selhání drží [Cizí tailnety na stanovišti](station-tailnets.md).
   nepřejmenovávají. Veřejně ji pro GEN4 popisuje stránka
   [Servery a Conglomerate Host](https://documentation.lazurio.ai/cs/servers-conglomerate-host/)
   dokumentace Lazuria, oddíl Jména; tento bod zůstává záznamem GEN3.
-- **Jedna servisní Mašina na server (0209).** Každý virtualizační host
-  Organizace má právě jednu servisní Mašinu `services-NN` s číslem hostu
-  (`<org>-proxmox-01` má `services-01`). Je to Pracovní Prostředí jen pro
-  Vlastníky a Adminy Organizace a každá její služba (AI pool, brány a další)
-  běží ve vlastním kontejneru. Když jí dochází výkon, zvětší se; druhá
-  servisní Mašina na tomtéž hostu nevzniká. Kde běží diagnostický kolektor,
-  zatím otevřeně určí navazující rozhodnutí (0209 bod 7). Host s Osobními
-  Prostředími více uživatelů služby Organizace nemá. Veřejně toto pravidlo pro
-  GEN4 popisuje tatáž stránka, oddíl Jména.
+- **Aplikace a služby Organizace (0209).** Cílové uspořádání odděluje
+  `apps-01` pro aplikace a `containers-01` pro obecné služby Organizace.
+  Skutečné umístění a přístupy ověřte v Deployment Repu. Rozdělení samo
+  o sobě nemění oprávnění. Platí [veřejné rozhodnutí 0209](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/decision-register.md).
 
 ## Infra je blueprint
 
