@@ -1,5 +1,9 @@
 # Jak přispívat do Lazuria
 
+> [!WARNING]
+> Repozitář je od 1. ledna 2027 uzavřený a příspěvky nepřijímá. Lazurio
+> pokračuje v [Lazurio/LazurioPlatform](https://github.com/Lazurio/LazurioPlatform).
+
 Lazurio je **sdílený framework pro celou komunitu Lazuria**.
 Každá mašina ho používá jako direct-pull klon (decision 0030 v
 manual/decision-register.md): jedna sdílená codebase bez trvalých
