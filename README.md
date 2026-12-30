@@ -1,5 +1,19 @@
 # Lazurio
 
+> [!WARNING]
+> **Tento repozitář je od 1. ledna 2027 uzavřený.** Lazurio GEN3 dál nevyvíjíme
+> ani neudržujeme. Nové verze ani opravy nevyjdou a issues ani pull requesty tu
+> nepřijímáme. Obsah zůstává veřejně ke čtení jako archiv.
+>
+> Lazurio pokračuje v repozitáři
+> [Lazurio/LazurioPlatform](https://github.com/Lazurio/LazurioPlatform).
+>
+> *This repository is closed as of January 1, 2027. Lazurio GEN3 is no longer
+> developed or maintained. Lazurio continues in
+> [Lazurio/LazurioPlatform](https://github.com/Lazurio/LazurioPlatform).*
+
+Text níže popisuje GEN3 v podobě, v jaké skončila.
+
 [![Testy](https://github.com/HumanAndMachines/Lazurio/actions/workflows/checks.yml/badge.svg?branch=main&event=push)](https://github.com/HumanAndMachines/Lazurio/actions/workflows/checks.yml)
 
 **Lazurio je lokální pracovní systém, ve kterém uživatelé a AI spolupracují na
@@ -24,14 +38,6 @@ Projekt je určený technickým zakladatelům, vývojářům a týmům, které c
 dlouhodobě spolupracovat s AI pomocí srozumitelných postupů, skutečných
 oprávnění v používaných službách a výsledků, které lze před zveřejněním
 zkontrolovat a upravit — ne pomocí neviditelné agentní magie.
-
-> [!IMPORTANT]
-> Lazurio je ve fázi aktivního vývoje. Tento repozitář dnes slouží vývojářům,
-> kteří Lazurio spouštějí přímo ze zdrojového kódu. Jednoduchá instalace a
-> automaticky vytvořené pracovní prostředí ve zvoleném jazyce jsou cílový
-> směr, nikoli už vydaná distribuce. Zdrojový kód je nyní dostupný pod FSL,
-> která ještě není finální open-source licencí projektu; volba OSS licence je
-> bezprostřední navazující krok.
 
 ## Společný slovník Lazuria
 
